@@ -217,3 +217,4 @@ import ./laws/CheckerProfiles.bend as CheckerProfiles
 import ./laws/SuggestReportsOnlyAccepted.bend as SuggestReportsOnlyAccepted
 
 import ./laws/ExplainRetainsReport.bend as ExplainRetainsReport
+import ./laws/FindEmptyIndex.bend as FindEmptyIndex
