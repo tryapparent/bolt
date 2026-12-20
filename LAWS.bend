@@ -23,6 +23,7 @@ import ./laws/SayErr.bend as SayErr
 import ./laws/SayLine.bend as SayLine
 import ./laws/SayPage.bend as SayPage
 import ./laws/CheckerReadsBendOutput.bend as CheckerReadsBendOutput
+import ./laws/GoalReadsNamedHoles.bend as GoalReadsNamedHoles
 import ./laws/CliAcceptsDocumentedForms.bend as CliAcceptsDocumentedForms
 import ./laws/CliDashHelp.bend as CliDashHelp
 import ./laws/CliReadsArgumentsAfterProgram.bend as CliReadsArgumentsAfterProgram
