@@ -28,7 +28,9 @@ static void bolt_snapshot_remove(const char *dir) {
 }
 
 static int bolt_snapshot_write(char *path, const char *data, size_t size) {
-  if (*path != '/' || strstr(path, "/../") || strstr(path, "/./")) return 0;
+  const char *last = strrchr(path, '/');
+  if (*path != '/' || strstr(path, "/../") || strstr(path, "/./") ||
+      !strcmp(last, "/.") || !strcmp(last, "/..")) return 0;
   size_t len = strlen(bolt_snapshot_dir) + strlen(path) + 1;
   char *file = malloc(len);
   snprintf(file, len, "%s%s", bolt_snapshot_dir, path);

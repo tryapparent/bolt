@@ -10,13 +10,27 @@ import ../../syntax/outline.bend as Outline
 def absolute(cwd: String, +path: String) -> String:
   Path.join(Bool.pick(String, String.starts_with(path, "/"), "", cwd), path)
 
-# The latest text wins, including an explicitly emptied buffer.
+# The latest text with the exact decoded path wins, even when empty.
 def lookup(docs: List<&2, Docs.Doc>, +path: String) -> Maybe<&2, String>:
   match docs:
     case Nil{}:
       None{}
     case Con{Docs.Doc{uri, text, _errors, _marks}, rest}:
       Lazy.stop(Maybe<&2, String>, String.eq(Proto.path(uri), path), Some{text}, _u => lookup(rest, path))
+
+def lookup_at.go(docs: List<&2, Docs.Doc>, +cwd: String, +path: String, hit: Maybe<&2, String>) -> Maybe<&2, String>:
+  match docs hit:
+    case _ Some{t}:
+      Some{t}
+    case Nil{} None{}:
+      None{}
+    case Con{Docs.Doc{uri, text, _errors, _marks}, rest} None{}:
+      lookup_at.go(rest, cwd, path,
+        Bool.pick(Maybe<&2, String>, String.eq(absolute(cwd, Proto.path(uri)), path), Some{text}, None{}))
+
+# The latest buffer for an absolute normalized path wins, regardless of URI spelling.
+def lookup_at(docs: List<&2, Docs.Doc>, cwd: String, path: String) -> Maybe<&2, String>:
+  lookup_at.go(docs, cwd, path, None{})
 
 # Named and content-addressed packages stay in the selected compiler library.
 def local(+path: String) -> Bool:

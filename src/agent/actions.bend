@@ -251,9 +251,9 @@ def file.read(
 # Resolve relative CLI paths before comparing with editor URIs.
 def file(~host: Bend.Host, name: String, path: String, hole: String, +docs: List<&2, Docs.Doc>) -> IO(E.Answer):
   do IO<E.Answer>:
-    cwd : String <- Bend.cwd(host)
+    +cwd : String <- Bend.cwd(host)
     +p : String = Snapshot.absolute(cwd, path)
-    m : Maybe<&2, String> <- Overlay.read(~host, docs, p)
+    m : Maybe<&2, String> <- Overlay.read(~host, docs, cwd, p)
     file.read(~host, m, name, p, hole, docs)
 
 # Search the synchronized texts of open documents, including new files.

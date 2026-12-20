@@ -22,8 +22,8 @@ def read.at(~host: Bend.Host, m: Maybe<&2, String>, path: String) -> IO(Maybe<&2
       IO.pure(Maybe<&2, String>, Some{t})
 
 # The synchronized source of an absolute path.
-def read(~host: Bend.Host, docs: List<&2, Docs.Doc>, +path: String) -> IO(Maybe<&2, String>):
-  read.at(~host, S.lookup(docs, path), path)
+def read(~host: Bend.Host, docs: List<&2, Docs.Doc>, cwd: String, +path: String) -> IO(Maybe<&2, String>):
+  read.at(~host, S.lookup_at(docs, cwd, path), path)
 
 # Missing files stay missing so the checker can diagnose the import.
 def copy.one(~host: Bend.Host, root: String, +path: String, m: Maybe<&2, String>) -> IO(Bool & List<&2, String>):
@@ -52,6 +52,7 @@ def copy.visit(
   seen: Bool,
   root: String,
   docs: List<&2, Docs.Doc>,
+  cwd: String,
   +path: String,
   rest: List<&2, String>,
   go: List<&2, String> -> IO(Bool)
@@ -61,7 +62,7 @@ def copy.visit(
       go(rest)
     case False{}:
       do IO<Bool>:
-        m : Maybe<&2, String> <- read(~host, docs, path)
+        m : Maybe<&2, String> <- read(~host, docs, cwd, path)
         pair : Bool & List<&2, String> <- copy.one(~host, root, path, m)
         copy.next(pair, rest, go)
 
@@ -72,7 +73,8 @@ def copy(
   todo: List<&2, String>,
   +seen: List<&2, String>,
   +root: String,
-  +docs: List<&2, Docs.Doc>
+  +docs: List<&2, Docs.Doc>,
+  +cwd: String
 ) -> IO(Bool):
   match fuel todo:
     case _ Nil{}:
@@ -80,7 +82,8 @@ def copy(
     case 0n _:
       IO.pure(Bool, False{})
     case 1n+f Con{+p, rest}:
-      copy.visit(~host, Imports.has(seen, p), root, docs, p, rest, xs => copy(~host, f, xs, p <> seen, root, docs))
+      copy.visit(~host, Imports.has(seen, p), root, docs, cwd, p, rest,
+        xs => copy(~host, f, xs, p <> seen, root, docs, cwd))
 
 # Strip the private prefix in compiler locations and missing-file messages.
 def clean.go(s: String, +root: String, acc: String) -> String:
@@ -109,39 +112,58 @@ def run.copy(
   text: Maybe<&2, String>,
   +root: String,
   +path: String,
-  docs: List<&2, Docs.Doc>
+  docs: List<&2, Docs.Doc>,
+  cwd: String
 ) -> IO(Bool):
   match text:
     case None{}:
-      copy(~host, 100000n, [path], [], root, docs)
+      copy(~host, 100000n, [path], [], root, docs, cwd)
     case Some{source}:
       do IO<Bool>:
         first : Bool & List<&2, String> <- copy.one(~host, root, path, Some{source})
-        copy.next(first, [], xs => copy(~host, 100000n, xs, [path], root, docs))
+        copy.next(first, [], xs => copy(~host, 100000n, xs, [path], root, docs, cwd))
 
-def run.start(
+def run.isolated(
   ~host: Bend.Host,
   empty: Bool,
   +root: String,
   +path: String,
   text: Maybe<&2, String>,
-  docs: List<&2, Docs.Doc>
+  docs: List<&2, Docs.Doc>,
+  cwd: String
 ) -> IO(Bend.RunResult):
   match empty:
     case True{}:
       run.ready(~host, False{}, path, root)
     case False{}:
       do IO<Bend.RunResult>:
-        ok : Bool <- run.copy(~host, text, root, path, docs)
+        ok : Bool <- run.copy(~host, text, root, path, docs, cwd)
         r : Bend.RunResult <- run.ready(~host, ok, path, root)
         _removed : String <- Bend.store(host, root, "", "")
         return clean(r, root)
 
-# Check a replacement without mutating editor or disk state.
-def run(~host: Bend.Host, +path: String, text: String, docs: List<&2, Docs.Doc>) -> IO(Bend.RunResult):
+def run.start(
+  ~host: Bend.Host,
+  empty: Bool,
+  root: String,
+  path: String,
+  text: Maybe<&2, String>,
+  docs: List<&2, Docs.Doc>
+) -> IO(Bend.RunResult):
+  do IO<Bend.RunResult>:
+    +cwd : String <- Bend.cwd(host)
+    run.isolated(~host, empty, root, S.absolute(cwd, path), text, docs, cwd)
+
+def run.in(~host: Bend.Host, cwd: String, path: String, text: String, docs: List<&2, Docs.Doc>) -> IO(Bend.RunResult):
   do IO<Bend.RunResult>:
     +root : String <- Bend.store(host, "", "", "")
-    run.start(~host, String.is_empty(root), root, path, Some{text}, docs)
+    run.isolated(~host, String.is_empty(root), root, path, Some{text}, docs, cwd)
+
+# Check a replacement without mutating editor or disk state.
+def run(~host: Bend.Host, path: String, text: String, docs: List<&2, Docs.Doc>) -> IO(Bend.RunResult):
+  do IO<Bend.RunResult>:
+    +cwd : String <- Bend.cwd(host)
+    run.in(~host, cwd, S.absolute(cwd, path), text, docs)
 
 # Clear the first report only when the companion's proof verdict is confirmed.
 def settle.result(r: Bend.RunResult, ds: List<&2, Rep.Diag>) -> C.Answer:
@@ -175,8 +197,10 @@ def diagnostics(+r: Bend.RunResult, text: String) -> List<&2, Rep.Diag>:
       C.errors(C.answer(Names.of(Some{text}), Bend.tagged(other)))
 
 # The proof beside a laws file must also see every synchronized buffer.
-def check(~host: Bend.Host, +path: String, +text: String, +docs: List<&2, Docs.Doc>) -> IO(C.Answer):
+def check(~host: Bend.Host, path: String, +text: String, +docs: List<&2, Docs.Doc>) -> IO(C.Answer):
   do IO<C.Answer>:
-    r : Bend.RunResult <- run(~host, path, text, docs)
+    +cwd : String <- Bend.cwd(host)
+    +p : String = S.absolute(cwd, path)
+    r : Bend.RunResult <- run.in(~host, cwd, p, text, docs)
     +ds : List<&2, Rep.Diag> = diagnostics(r, text)
-    settle(~host, Argv.followup(ds, path), ds, docs)
+    settle(~host, Argv.followup(ds, p), ds, docs)

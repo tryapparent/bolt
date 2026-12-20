@@ -12,7 +12,8 @@ function bolt_snapshot(root, path, text) {
     if (!path) {
       fs.rmSync(root, {recursive: true, force: true});
       boltSnapshotRoot = undefined;
-    } else if (path.startsWith("/") && p.normalize(path) === path) {
+    } else if (path.startsWith("/") && !path.endsWith("/.") && !path.endsWith("/..") &&
+               p.normalize(path) === path) {
       fs.mkdirSync(p.dirname(root + path), {recursive: true, mode: 0o700});
       fs.writeFileSync(root + path, text, {flag: "wx", mode: 0o600});
       return "ok";

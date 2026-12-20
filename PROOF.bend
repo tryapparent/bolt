@@ -213,3 +213,4 @@ import ./proofs/ProofActionBoundaries.bend as PProofActionBoundaries
 import ./proofs/LspProofActionsRequireId.bend as PLspProofActionsRequireId
 import ./proofs/IsolatedActions.bend as PIsolatedActions
 import ./proofs/ProofFollowupPreservesDiagnostics.bend as PProofFollowupPreservesDiagnostics
+import ./proofs/SnapshotNormalizesPaths.bend as PSnapshotNormalizesPaths
