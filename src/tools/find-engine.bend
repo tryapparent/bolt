@@ -197,22 +197,54 @@ def rename(bound: Bool, +a: String, +b: String, +ren: List<&2, Rename>) -> Maybe
       rename.new(lookup(ren, b), a, b, ren)
 
 # Resume token comparison when a mapping is valid.
-def matches.next(m: Maybe<&2, List<&2, Rename>>, rest: List<&2, Rename> -> Bool) -> Bool:
+def matches.next(
+  m: Maybe<&2, List<&2, Rename>>,
+  rest: List<&2, Rename> -> Maybe<&2, List<&2, Rename>>
+) -> Maybe<&2, List<&2, Rename>>:
   match m:
     case None{}:
-      False{}
+      None{}
     case Some{r}:
       rest(r)
 
-# Match tokens exactly, except for consistently renamed quantified binders.
-def matches(q: List<&2, String>, c: List<&2, String>, +bs: List<&2, String>, ren: List<&2, Rename>) -> Bool:
+# Match tokens exactly and retain the complete renaming for capture checking.
+def matches.walk(
+  q: List<&2, String>,
+  c: List<&2, String>,
+  +bs: List<&2, String>,
+  ren: List<&2, Rename>
+) -> Maybe<&2, List<&2, Rename>>:
   match q c:
     case Nil{} Nil{}:
-      True{}
+      Some{ren}
     case Con{a, at} Con{+b, bt}:
-      matches.next(rename(has(bs, b), a, b, ren), r => matches(at, bt, bs, r))
+      matches.next(rename(has(bs, b), a, b, ren), r => matches.walk(at, bt, bs, r))
     case _q _c:
+      None{}
+
+# Free tokens keep their spelling, so no rename may target one.
+def matches.free(c: List<&2, String>, +bs: List<&2, String>, +ren: List<&2, Rename>, captured: Bool) -> Bool:
+  match c captured:
+    case _c True{}:
       False{}
+    case Nil{} False{}:
+      True{}
+    case Con{+h, t} False{}:
+      matches.free(t, bs, ren, Bool.and(used(ren, h), Bool.not(has(bs, h))))
+
+# Check capture once all binder spellings are known, independent of token order.
+def matches.valid(ren: Maybe<&2, List<&2, Rename>>, c: List<&2, String>, bs: List<&2, String>) -> Bool:
+  match ren:
+    case None{}:
+      False{}
+    case Some{Nil{}}:
+      True{}
+    case Some{rs}:
+      matches.free(c, bs, rs, False{})
+
+# Match tokens with consistent, injective, capture-free binder renaming.
+def matches(q: List<&2, String>, +c: List<&2, String>, +bs: List<&2, String>, ren: List<&2, Rename>) -> Bool:
+  matches.valid(matches.walk(q, c, bs, ren), c, bs)
 
 # Drop a law's name while retaining all other syntax.
 def body.line(ws: List<&2, String>, rest: List<&2, String>) -> List<&2, String>:

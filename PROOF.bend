@@ -205,6 +205,7 @@ import ./proofs/SuggestReportsOnlyAccepted.bend as PSuggestReportsOnlyAccepted
 import ./proofs/ExplainRetainsReport.bend as PExplainRetainsReport
 import ./proofs/FindEmptyIndex.bend as PFindEmptyIndex
 import ./proofs/FindMatchesUppercaseBinders.bend as PFindMatchesUppercaseBinders
+import ./proofs/FindAvoidsCapture.bend as PFindAvoidsCapture
 import ./proofs/ProofActionBoundaries.bend as PProofActionBoundaries
 import ./proofs/IsolatedActions.bend as PIsolatedActions
 import ./proofs/ProofFollowupPreservesDiagnostics.bend as PProofFollowupPreservesDiagnostics

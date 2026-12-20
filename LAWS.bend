@@ -220,6 +220,7 @@ import ./laws/SuggestReportsOnlyAccepted.bend as SuggestReportsOnlyAccepted
 import ./laws/ExplainRetainsReport.bend as ExplainRetainsReport
 import ./laws/FindEmptyIndex.bend as FindEmptyIndex
 import ./laws/FindMatchesUppercaseBinders.bend as FindMatchesUppercaseBinders
+import ./laws/FindAvoidsCapture.bend as FindAvoidsCapture
 import ./laws/ProofActionBoundaries.bend as ProofActionBoundaries
 import ./laws/IsolatedActions.bend as IsolatedActions
 import ./laws/ProofFollowupPreservesDiagnostics.bend as ProofFollowupPreservesDiagnostics
