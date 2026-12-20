@@ -118,3 +118,38 @@ strings and numbers are left to the editor's grammar.
 
 Not yet: exact ranges for top-level items (an item is its line), rename
 across files, percent-encoded URIs when matching open documents.
+
+### Trusted compiler profiles
+
+By default the checker runs `bend` from `PATH` and inherits `BEND_LIB`. To
+select a compiler and dependency store per project or lane, set
+`BOLT_PROFILES` in the environment that starts bolt to a trusted UTF-8 file.
+Each line contains three tab-separated fields: an absolute project directory,
+an absolute compiler executable, and its `BEND_LIB` directory. A `-` in the
+compiler or library field inherits that process default. For example (the
+separators below are tabs):
+
+```text
+/work/example	/opt/bend-stable/bin/bend	/opt/bend-stable/lib
+/work/example/next	/opt/bend-next/bin/bend	/opt/bend-next/lib
+```
+
+The longest matching directory wins, on a whole path-component boundary;
+equal roots use the first row. Roots must be absolute, normalized, and have
+no trailing slash except `/`. Paths are matched lexically, without resolving
+symlinks. Invalid rows are ignored; an explicitly configured file that cannot
+be read prevents the checker from running. Unmatched paths use the defaults.
+Each library directory is an ordinary Bend library store, including its
+`names/` entries and hash directories; bolt does not alter it. Separate
+compiler installations supply their own Base versions. Bolt passes the
+compiler path as a literal executable, never as a shell command, and does not
+read compiler commands from repository settings. The profile file is trusted:
+any executable named there runs with the bolt process's privileges. Protect the
+file and set the environment only to a file you trust.
+
+The internal `checker/bend.bend` `run(original, input)` API selects by the
+original path and checks the input path with `--check-only`; it returns the
+raw compiler output, an exit-success boolean, and a status tag. This allows a
+temporary overlay to use the original file's profile. Nonzero exit, signal,
+spawn failure, or an unreadable profile file never counts as success. The
+existing diagnostics service continues to use the same path for both.

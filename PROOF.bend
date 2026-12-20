@@ -196,3 +196,5 @@ import ./proofs/LetReadsTheLinesUnderIt.bend as PLetReadsTheLinesUnderIt
 import ./proofs/SnapshotPrefersBuffers.bend as PSnapshotPrefersBuffers
 
 import ./proofs/AgentActions.bend as PAgentActions
+
+import ./proofs/CheckerProfiles.bend as CheckerProfiles

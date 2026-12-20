@@ -21,8 +21,11 @@ Term bendcheck_exec_run(Env e, Term* f, IoWork* w) {
   char* path = io_cstr(e, f[0], &n);
   uint64_t fn = 0;
   char* flag = io_cstr(e, f[1], &fn);
-  // buf[0] is the tag (bend.bend's bendcheck.exec): 'r' ran and exited, 's'
-  // killed by a signal, 'x' could not be run (no pipe, no fork, or exit 127,
+  uint64_t cn = 0, ln = 0;
+  char* compiler = io_cstr(e, f[2], &cn);
+  char* lib = io_cstr(e, f[3], &ln);
+  // buf[0] is the tag: '0' success, 'r' nonzero exit, 's' killed by a
+  // signal, 'x' could not be run (no pipe, no fork, or exit 127,
   // which the child exits with when exec fails)
   char tag = 'x';
   size_t len = 1;
@@ -38,7 +41,9 @@ Term bendcheck_exec_run(Env e, Term* f, IoWork* w) {
       dup2(fds[1], 2);
       close(fds[0]);
       close(fds[1]);
-      execlp("bend", "bend", path, flag, (char*)NULL);
+      if (strcmp(lib, "-") != 0 && setenv("BEND_LIB", lib, 1) != 0) _exit(127);
+      const char* exe = strcmp(compiler, "-") == 0 ? "bend" : compiler;
+      execlp(exe, exe, path, flag, (char*)NULL);
       _exit(127);
     }
     close(fds[1]);
@@ -58,7 +63,7 @@ Term bendcheck_exec_run(Env e, Term* f, IoWork* w) {
       }
       if (done == pid) {
         if (WIFEXITED(status) && WEXITSTATUS(status) != 127) {
-          tag = 'r';
+          tag = WEXITSTATUS(status) == 0 ? '0' : 'r';
         } else if (WIFSIGNALED(status)) {
           tag = 's';
         }
@@ -67,6 +72,8 @@ Term bendcheck_exec_run(Env e, Term* f, IoWork* w) {
   }
   free(path);
   free(flag);
+  free(compiler);
+  free(lib);
   buf[0] = tag;
   Term s = io_str(e, buf, len);
   free(buf);
