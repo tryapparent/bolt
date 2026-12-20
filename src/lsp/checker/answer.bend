@@ -59,7 +59,7 @@ def proved(a: Answer, ds: List<&2, Rep.Diag>) -> Answer:
 
 # effect service: the checker's answer for the file at a path (bend.bend's
 # service is the real one)
-type Checker is Type:  # noqa: L001 effect service
+type Checker is Type:
   Checker{run: String -> IO(Answer)}
 
   Live{verify: String -> String -> List<&2, Docs.Doc> -> IO(Answer),
