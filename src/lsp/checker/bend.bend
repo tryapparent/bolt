@@ -26,11 +26,11 @@ def bendcheck.exec(path: String, flag: String, compiler: String, lib: String) ->
 
 # The raw compiler output and whether it exited successfully. A failed launch,
 # signal, or nonzero exit is never a successful check.
-type RunResult is Data:  # noqa: L001 checker effect result
+type RunResult is Data:
   RunResult{ok: Bool, output: String, tag: Char}
 
 # Decode the effect's status byte without changing the compiler output.
-def result(text: String) -> RunResult:  # noqa: L001 checker effect
+def result(text: String) -> RunResult:
   match text:
     case SNil{}:
       RunResult{False{}, "", 'x'}
@@ -67,7 +67,7 @@ def run.env(
         run.config(text, original, input)
 
 # Run only the compiler's checker. Selection uses original, never input.
-def run(+original: String, input: String) -> IO(RunResult):  # noqa: L001 checker effect
+def run(+original: String, input: String) -> IO(RunResult):
   do IO<RunResult>:
     cwd : String <- Disk.cwd(Unit{})
     env : Result<&1, &1, U32 & String, String> <- IO.get_env("BOLT_PROFILES")

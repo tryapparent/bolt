@@ -22,6 +22,7 @@ import ./src/lsp/run.bend as Lsp
 import ./src/stop.bend as Stop
 import ./src/agent/cli.bend as AgentCli
 import ./src/agent/run.bend as AgentRun
+import ./src/agent/actions.bend as Actions
 
 # what a subcommand runs, over the files after it
 def dispatch(cmd: Args.Cmd, paths: List<&2, String>) -> IO(Unit):  # noqa: L001 IO driver
@@ -43,13 +44,22 @@ def perform(o: Args.Out) -> IO(Unit):  # noqa: L001 IO driver
     case Args.Go{cmd, paths}:
       dispatch(cmd, paths)
 
+# Keep the original Shake parser and add proof actions to top-level help.
+def general(av: List<&2, String>) -> IO(Unit):  # noqa: L001 IO driver
+  match av:
+    case Con{"help", Nil{}}:
+      IO.print(Args.help_text([]) ++ "\nProof actions (add --json for structured output):\n" ++
+        "  find QUERY [PATH...]\n  explain FILE\n  goal FILE [HOLE]\n  suggest FILE [HOLE]")
+    case other:
+      perform(Args.out(Args.parse(other)))
+
 # Route the new commands before the original, law-specified Shake parser.
 def route(r: Maybe<&2, AgentCli.Request>, av: List<&2, String>) -> IO(Unit):  # noqa: L001 IO driver
   match r:
     case Some{request}:
-      AgentRun.run(request)
+      AgentRun.live(request, Actions.run)
     case None{}:
-      perform(Args.out(Args.parse(Args.line(av))))
+      general(Args.line(av))
 
 def main() -> IO(Unit):  # noqa: L001 IO entry point
   do IO<Unit>:

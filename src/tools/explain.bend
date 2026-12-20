@@ -70,16 +70,55 @@ def items(rs: List<&2, Rep.Raw>) -> List<&2, Item>:
 def shown(+s: String) -> String:
   Bool.pick(String, String.is_empty(s), "(empty)", s)
 
+# A one-based argument path through shared type applications and tuples.
+def position.step(token: String, stack: List<&2, U32>) -> List<&2, U32>:
+  match token stack:
+    case "<" xs:
+      1 <> xs
+    case "(" xs:
+      1 <> xs
+    case "[" xs:
+      1 <> xs
+    case "," Con{n, xs}:
+      (n + 1 : U32) <> xs
+    case ">" Con{_n, xs}:
+      xs
+    case ")" Con{_n, xs}:
+      xs
+    case "]" Con{_n, xs}:
+      xs
+    case _ xs:
+      xs
+
+def position.go(a: List<&2, Char>, b: List<&2, Char>, +stack: List<&2, U32>) -> List<&2, U32>:
+  match a b:
+    case Con{+h, t} Con{k, u}:
+      Lazy.stop(List<&2, U32>, Bool.not(Char.is_eq(h, k)), stack,
+        _v => position.go(t, u, position.step(SCon{h, ""}, stack)))
+    case _ _:
+      stack
+
+def position.show(xs: List<&2, U32>) -> List<&2, String>:
+  match xs:
+    case Nil{}:
+      []
+    case Con{n, t}:
+      U32.show(n) <> position.show(t)
+
+# Nested argument numbers leading to the first difference, outermost first.
+def position(a: String, b: String) -> String:
+  String.join(position.show(List.reverse(&2, U32, position.go(String.to_list(a), String.to_list(b), []))), ".")
+
 # Format a focused pair for a person.
-def detail.pair(pair: String & String) -> String:
+def detail.pair(+at: String, pair: String & String) -> String:
   (x, y) = pair
-  "Difference (textual):\n  expected: " ++ shown(x) ++ "\n  observed: " ++ shown(y) ++ "\n"
+  Bool.pick(String, String.is_empty(at), "Difference", "Difference at argument " ++ at) ++ ":\n  expected: " ++ shown(x) ++ "\n  observed: " ++ shown(y) ++ "\n"
 
 # Explain only when the checker supplied both sides.
 def detail(e: Maybe<&2, String>, o: Maybe<&2, String>) -> String:
   match e o:
-    case Some{a} Some{b}:
-      detail.pair(focus(a, b))
+    case Some{+a} Some{+b}:
+      detail.pair(position(a, b), focus(a, b))
     case _ _:
       ""
 
@@ -100,15 +139,15 @@ def optional(s: Maybe<&2, String>) -> J.Json:
       J.JStr{x}
 
 # Serialize the focused pair.
-def focus_json.pair(pair: String & String) -> J.Json:
+def focus_json.pair(at: String, pair: String & String) -> J.Json:
   (x, y) = pair
-  Json.obj([("expected", J.JStr{x}), ("observed", J.JStr{y})])
+  Json.obj([("argumentPath", J.JStr{at}), ("expected", J.JStr{x}), ("observed", J.JStr{y})])
 
 # Focus fields are null for errors without both type fields.
 def focus_json(e: Maybe<&2, String>, o: Maybe<&2, String>) -> J.Json:
   match e o:
-    case Some{a} Some{b}:
-      focus_json.pair(focus(a, b))
+    case Some{+a} Some{+b}:
+      focus_json.pair(position(a, b), focus(a, b))
     case _ _:
       J.JNull{}
 

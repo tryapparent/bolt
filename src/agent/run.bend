@@ -21,17 +21,27 @@ def finish(json: Bool, name: String, a: Engine.Answer) -> IO(Unit):
     Stop.leave(Bool.pick(U32, ok, 0, 1))
 
 # Run one action; malformed invocations also use the JSON envelope when asked.
-def run.at(valid: Bool, r: Cli.Request) -> IO(Unit):
+def dispatch(valid: Bool, r: Cli.Request, execute: String -> List<&2, String> -> IO(Engine.Answer)) -> IO(Unit):
   match valid:
     case True{}:
       Cli.Request{+name, args, json} = r
-      finish(json, name, Engine.unavailable(name, args, None{}))
+      do IO<Unit>:
+        a : Engine.Answer <- execute(name, args)
+        finish(json, name, a)
     case False{}:
       Cli.Request{name, _args, json} = r
       do IO<Unit>:
         output(json, name, Engine.Answer{"Invalid arguments; expected find QUERY [PATH...], explain FILE, goal FILE [HOLE], or suggest FILE [HOLE].", "null", False{}})
         Stop.leave(2)
 
+# A host that has no proof service still validates requests and returns JSON.
+def run.at(valid: Bool, r: Cli.Request) -> IO(Unit):
+  dispatch(valid, r, name => args => IO.pure(Engine.Answer, Engine.unavailable(name, args, None{})))
+
 # Run a recognized request.
 def run(+r: Cli.Request) -> IO(Unit):
   run.at(Cli.valid(r), r)
+
+# Validate before invoking the host's checker.
+def live(+r: Cli.Request, execute: String -> List<&2, String> -> IO(Engine.Answer)) -> IO(Unit):
+  dispatch(Cli.valid(r), r, execute)

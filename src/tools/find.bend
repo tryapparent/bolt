@@ -98,8 +98,9 @@ def text.entries(es: List<&2, Engine.Entry>) -> List<&2, String>:
   match es:
     case Nil{}:
       []
-    case Con{Engine.Entry{p, l, n, s, _imps}, t}:
-      (p ++ ":" ++ U32.show((l + 1 : U32)) ++ ":1: " ++ n ++ "\n" ++ s) <> text.entries(t)
+    case Con{Engine.Entry{p, l, n, s, imps}, t}:
+      (p ++ ":" ++ U32.show((l + 1 : U32)) ++ ":1: " ++ n ++ "\n" ++
+        String.join(imps, "\n") ++ "\n" ++ s) <> text.entries(t)
 
 # The editor may call this pure formatter with its own source snapshots.
 def render(query: String, result: Loaded) -> String & String:

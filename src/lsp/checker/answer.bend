@@ -1,6 +1,7 @@
 # checker/answer: pure: what a run of the checker (bend.bend) gave for a file,
 # read from the text bend.bend's exec returns, and the checker as a service.
 import Base
+import ../docs.bend as Docs
 import ../report.bend as Rep
 
 # a checker's answer for a file: the diagnostics bend reported, or that bend
@@ -61,7 +62,21 @@ def proved(a: Answer, ds: List<&2, Rep.Diag>) -> Answer:
 type Checker is Type:  # noqa: L001 effect service
   Checker{run: String -> IO(Answer)}
 
-# the checker's answer for the file at a path, from a checker service
-def check(c: Checker, path: String) -> IO(Answer):  # noqa: L001 effect accessor
-  Checker{r} = c
-  r(path)
+  Live{verify: String -> String -> List<&2, Docs.Doc> -> IO(Answer),
+    action: String -> String -> String -> List<&2, Docs.Doc> -> IO(String)}
+
+# The disk-only service remains available to hosts without synchronized text.
+def check(c: Checker, path: String, text: String, docs: List<&2, Docs.Doc>) -> IO(Answer):
+  match c:
+    case Checker{r}:
+      r(path)
+    case Live{r, _action}:
+      r(path, text, docs)
+
+# Invoke the same proof engine as the CLI over the current editor state.
+def request(c: Checker, name: String, path: String, hole: String, docs: List<&2, Docs.Doc>) -> IO(String):
+  match c:
+    case Checker{_r}:
+      IO.pure(String, "null")
+    case Live{_r, action}:
+      action(name, path, hole, docs)

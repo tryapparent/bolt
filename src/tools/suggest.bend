@@ -102,7 +102,8 @@ def json_items(xs: List<&2, String>) -> J.Json:
 
 # A human-readable report and JSON payload for the enclosing command.
 def report(path: String, +hole: String, +xs: List<&2, String>) -> String & String:
-  ("Suggestions for ?" ++ hole ++ ":\n" ++ String.join(xs, "\n"),
+  (Bool.pick(String, List.is_empty(&2, String, xs), "No verified suggestion.",
+    "Suggestions for ?" ++ hole ++ ":\n" ++ String.join(xs, "\n")),
     Json.print(Json.obj([("path", J.JStr{path}), ("hole", J.JStr{hole}),
       ("solutions", J.JArr{json_items(xs)})])))
 

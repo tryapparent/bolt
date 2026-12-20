@@ -2,12 +2,7 @@
 # behind imports and Base, and the checker behind the diagnostics are passed
 # in (transport/, files/, checker/answer.bend's Checker; checker/bend.bend's
 # service is the real checker). The open documents are the
-# loop's state. The checker runs on open and save, against the file on disk;
-# the linter on every open, change and save, on the text the editor shows,
-# each file told the role the imports of the tree give it, read as `bolt
-# <path>` reads them (src/lint/plan.bend's graph) on open and save and kept
-# for the changes between. A change clears the old checker result until the
-# next run, because its positions and messages describe an older text.
+# loop's state. Each event checks synchronized buffers and refreshes importers.
 import Base
 import ezjson@1.5.0.0/main.bend as Ezjson
 import ezjson@1.5.0.0/src/value.bend as J
@@ -391,34 +386,58 @@ def pub.seen(~fs: F.Files, +uri: String) -> IO(List<&2, Role.Mark>):
     w : W.World <- pub.world.go(~fs, Nat.add(Plan.limit(), 2n), W.World{[Proto.path(uri)], cwd, []})
     return pub.marks(w)
 
-# open, on the checker's run on the file on disk
-def pub.opened(
+# Recheck open importers, including transitive ones. Suppress unchanged
+# publications so a notification for one URI does not flood other editors.
+def pub.refresh(
   ~fs: F.Files,
   ~ck: C.Checker,
-  e: Enc.Enc,
+  pending: List<&2, Docs.Doc>,
+  +e: Enc.Enc,
+  +docs: List<&2, Docs.Doc>,
+  notes: List<&2, String>
+) -> IO(Work):
+  match pending:
+    case Nil{}:
+      IO.pure(Work, noted(List.reverse(&2, String, notes), docs))
+    case Con{Docs.Doc{+uri, +text, +old, +ms}, rest}:
+      do IO<Work>:
+        a : C.Answer <- C.check(ck, Proto.path(uri), text, docs)
+        +ds : List<&2, Rep.Diag> = C.errors(a)
+        rs : List<&2, Maybe<&2, String>> <- pub.configs(~fs, uri)
+        +cols : Enc.Cols = Enc.cols(e, text)
+        +same : Bool = String.eq(pub.note(cols, uri, old, []), pub.note(cols, uri, ds, []))
+        +ns : List<&2, String> = notes
+        pub.refresh(~fs, ~ck, rest, e, Docs.set_checked(docs, uri, ds, ms),
+          Bool.pick(List<&2, String>, same, ns, pub.note(cols, uri, ds, pub.lint(Proto.path(uri), text, rs, ms)) <> ns))
+
+# The primary document is always published first, including on close.
+def pub.others(~fs: F.Files, ~ck: C.Checker, e: Enc.Enc, uri: String, w: Work) -> IO(Work):
+  Work{notes, _answer, +docs} = w
+  pub.refresh(~fs, ~ck, Docs.del(docs, uri), e, docs, notes)
+
+# Reuse role marks on edits. Open and save refresh the disk import graph.
+def pub.roles(~fs: F.Files, change: Bool, +uri: String, docs: List<&2, Docs.Doc>) -> IO(List<&2, Role.Mark>):
+  match change:
+    case True{}:
+      IO.pure(List<&2, Role.Mark>, Docs.marks(docs, uri))
+    case False{}:
+      pub.seen(~fs, uri)
+
+# Update the document before checking, so imports see the same version.
+def pub.live(
+  ~fs: F.Files,
+  ~ck: C.Checker,
+  +e: Enc.Enc,
   +uri: String,
-  text: String,
-  docs: List<&2, Docs.Doc>
+  +text: String,
+  +docs: List<&2, Docs.Doc>,
+  change: Bool
 ) -> IO(Work):
   do IO<Work>:
-    a : C.Answer <- C.check(ck, Proto.path(uri))
+    a : C.Answer <- C.check(ck, Proto.path(uri), text, Docs.set(docs, uri, text))
     rs : List<&2, Maybe<&2, String>> <- pub.configs(~fs, uri)
-    ms : List<&2, Role.Mark> <- pub.seen(~fs, uri)
-    return pub.open(e, uri, text, C.errors(a), rs, ms, docs)
-
-# save, on the checker's run on the file on disk
-def pub.saved(~fs: F.Files, ~ck: C.Checker, e: Enc.Enc, +uri: String, docs: List<&2, Docs.Doc>) -> IO(Work):
-  do IO<Work>:
-    a : C.Answer <- C.check(ck, Proto.path(uri))
-    rs : List<&2, Maybe<&2, String>> <- pub.configs(~fs, uri)
-    ms : List<&2, Role.Mark> <- pub.seen(~fs, uri)
-    return pub.save(e, uri, C.errors(a), rs, ms, docs)
-
-# change: until a fresh check is available, publish no stale checker errors
-def pub.changed(~fs: F.Files, e: Enc.Enc, +uri: String, text: String, +docs: List<&2, Docs.Doc>) -> IO(Work):
-  do IO<Work>:
-    rs : List<&2, Maybe<&2, String>> <- pub.configs(~fs, uri)
-    return pub.open(e, uri, text, [], rs, Docs.marks(docs, uri), docs)
+    ms : List<&2, Role.Mark> <- pub.roles(~fs, change, uri, docs)
+    pub.others(~fs, ~ck, e, uri, pub.open(e, uri, text, C.errors(a), rs, ms, docs))
 
 def hover.of(m: Maybe<&2, Nav.Found>) -> J.Json:
   match m:
@@ -564,7 +583,7 @@ def symbols(~fs: F.Files, e: Enc.Enc, +docs: List<&2, Docs.Doc>, +uri: String) -
 def work(  # noqa: L001 LSP IO glue
   ~fs: F.Files,
   ~ck: C.Checker,
-  enc: Enc.Enc,
+  +enc: Enc.Enc,
   m: Method,
   +params: J.Json,
   +docs: List<&2, Docs.Doc>
@@ -577,13 +596,14 @@ def work(  # noqa: L001 LSP IO glue
     case MExit{}:
       IO.pure(Work, noted([], docs))
     case MOpen{}:
-      pub.opened(~fs, ~ck, enc, uri_of(params), opened_text(params), docs)
+      pub.live(~fs, ~ck, enc, uri_of(params), opened_text(params), docs, False{})
     case MChange{}:
-      pub.changed(~fs, enc, uri_of(params), changed_text(params), docs)
+      pub.live(~fs, ~ck, enc, uri_of(params), changed_text(params), docs, True{})
     case MSave{}:
-      pub.saved(~fs, ~ck, enc, uri_of(params), docs)
+      pub.live(~fs, ~ck, enc, uri_of(params),
+        Maybe.default(&2, String, Docs.get(docs, uri_of(params)), ""), docs, False{})
     case MClose{}:
-      IO.pure(Work, pub.close(enc, uri_of(params), docs))
+      pub.others(~fs, ~ck, enc, uri_of(params), pub.close(enc, uri_of(params), docs))
     case MHover{}:
       hovered(~fs, enc, docs, uri_of(params), params)
     case MDefinition{}:
@@ -616,7 +636,7 @@ def encoding.of(+msg: J.Json, e: Enc.Enc) -> Enc.Enc:
   encoding(method(name_of(msg)), Ezjson.get(msg, "params"), e)
 
 # one message: its method's work, then step's decision on it
-def handle(  # noqa: L001 LSP IO glue
+def handle.standard(
   ~fs: F.Files,
   ~ck: C.Checker,
   e: Enc.Enc,
@@ -627,6 +647,36 @@ def handle(  # noqa: L001 LSP IO glue
   do IO<Out>:
     w : Work <- work(~fs, ~ck, e, m, Ezjson.get(msg, "params"), docs)
     return step(m, id_of(msg), w)
+
+# Custom requests use the same one-response path as standard requests.
+def handle.proof(~ck: C.Checker, action: String, +msg: J.Json, +docs: List<&2, Docs.Doc>) -> IO(Out):
+  +params = Ezjson.get(msg, "params")
+  hole = Maybe.default(&2, String, Ezjson.as_str(Ezjson.get(params, "hole")), "")
+  do IO<Out>:
+    raw : String <- C.request(ck, action, Proto.path(uri_of(params)), hole, docs)
+    return step.go(RRequest{}, id_of(msg), answered(Maybe.default(&2, J.Json, Ezjson.parse(raw), J.JNull{}), docs))
+
+def handle.named(
+  ~fs: F.Files,
+  ~ck: C.Checker,
+  e: Enc.Enc,
+  name: String,
+  msg: J.Json,
+  docs: List<&2, Docs.Doc>
+) -> IO(Out):
+  match name:
+    case "bolt/goal":
+      handle.proof(~ck, "goal", msg, docs)
+    case "bolt/suggest":
+      handle.proof(~ck, "suggest", msg, docs)
+    case "bolt/explain":
+      handle.proof(~ck, "explain", msg, docs)
+    case _other:
+      handle.standard(~fs, ~ck, e, msg, docs)
+
+# Dispatch an editor request over the synchronized documents.
+def handle(~fs: F.Files, ~ck: C.Checker, e: Enc.Enc, +msg: J.Json, docs: List<&2, Docs.Doc>) -> IO(Out):
+  handle.named(~fs, ~ck, e, name_of(msg), msg, docs)
 
 # a parsed message, or null when it did not parse
 def decoded(m: Maybe<&2, J.Json>) -> J.Json:
