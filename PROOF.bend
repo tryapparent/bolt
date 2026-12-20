@@ -8,6 +8,7 @@ import ./proofs/SayErr.bend as PSayErr
 import ./proofs/SayLine.bend as PSayLine
 import ./proofs/SayPage.bend as PSayPage
 import ./proofs/CheckerReadsBendOutput.bend as PCheckerReadsBendOutput
+import ./proofs/CheckerKeepsLocalKeys.bend as PCheckerKeepsLocalKeys
 import ./proofs/GoalReadsNamedHoles.bend as PGoalReadsNamedHoles
 import ./proofs/CliAcceptsDocumentedForms.bend as PCliAcceptsDocumentedForms
 import ./proofs/CliDashHelp.bend as PCliDashHelp
