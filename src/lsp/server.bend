@@ -661,25 +661,23 @@ def handle.named(
   ~fs: F.Files,
   ~ck: C.Checker,
   e: Enc.Enc,
+  proof: Bool,
   name: String,
   msg: J.Json,
   docs: List<&2, Docs.Doc>
 ) -> IO(Out):
-  match name:
-    case "bolt/find":
-      handle.proof(~ck, "find", msg, docs)
-    case "bolt/goal":
-      handle.proof(~ck, "goal", msg, docs)
-    case "bolt/suggest":
-      handle.proof(~ck, "suggest", msg, docs)
-    case "bolt/explain":
-      handle.proof(~ck, "explain", msg, docs)
-    case _other:
+  match proof:
+    case True{}:
+      handle.proof(~ck, String.drop(name, 5n), msg, docs)
+    case False{}:
       handle.standard(~fs, ~ck, e, msg, docs)
 
 # Dispatch an editor request over the synchronized documents.
 def handle(~fs: F.Files, ~ck: C.Checker, e: Enc.Enc, +msg: J.Json, docs: List<&2, Docs.Doc>) -> IO(Out):
-  handle.named(~fs, ~ck, e, name_of(msg), msg, docs)
+  +name = name_of(msg)
+  proof = Bool.or(Bool.or(String.eq(name, "bolt/find"), String.eq(name, "bolt/goal")),
+    Bool.or(String.eq(name, "bolt/suggest"), String.eq(name, "bolt/explain")))
+  handle.named(~fs, ~ck, e, proof, name, msg, docs)
 
 # a parsed message, or null when it did not parse
 def decoded(m: Maybe<&2, J.Json>) -> J.Json:

@@ -1,7 +1,7 @@
 # bolt for VS Code
 
 Bend 2 in VS Code: syntax highlighting for `.bend`, and through `bolt lsp`
-(`src/lsp/` in this repo) the checker's errors on open and save, bolt's
+(`src/lsp/` in this repo) the checker's errors on open, change and save, bolt's
 findings as you type at the levels the project's `bolt.bend` sets, hover,
 definition, completion, references, rename and semantic tokens.
 
@@ -42,8 +42,9 @@ what it resolved; `tests/bare.bend` runs it in the gate.
 
 ## Proof actions
 
-The command palette offers **Bend: Explain File**, **Bend: Show Proof Goal**,
-and **Bend: Suggest Proof** for the active Bend file. Results appear in the
-Bend proof actions output channel. These actions require a language server
-that implements the corresponding `bolt/*` requests; the shared engine
-currently reports unavailable until those actions are connected.
+Use a binary built from this fork. In the Command Palette, run **Bend: Show
+Proof Goal**, **Bend: Suggest Proof** or **Bend: Explain File**. Put the cursor
+on a named hole to select it. Select a conclusion or quantified signature
+and run **Bend: Find Laws in Open Files** to search synchronized documents.
+Results appear in the Bend proof actions output channel. Commands leave the
+source unchanged. Configure the executable in user settings.

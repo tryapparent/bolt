@@ -1,20 +1,11 @@
 # Proof suggestions
 
-`suggest.run(path, source, hole, check)` tries `{==}` for the unique adjacent
-named hole `?name`, where `hole` is `name` without the question mark. It
-returns human-readable text and a JSON object with `path`, `hole`, and a
-`solutions` array. The search is deliberately incomplete: a missing, repeated,
-or unsupported hole, or a rejected candidate, yields an empty array.
-Comments and string literals are not holes. The input file is never changed.
+The [shared action runner](../agent/README.md) uses the lossless lexer to
+replace a unique named hole for each candidate. Comments and string literals
+stay intact. The pure filter keeps only terms accepted by a fresh isolated
+compiler run. The single-candidate `Suggest.run` adapter takes an affine
+callback for hosts that only try reflexivity.
 
-The caller must supply `check : String -> IO(Bool)`. It receives the entire
-source with the hole replaced and must check an isolated copy without running
-its main function. Return `True` only after a trusted compiler verifies the
-complete file and its imports, with no unsafe code or unresolved proof, and
-return `False` on process or verification failure. The suggestion engine
-cannot establish these properties on behalf of the checker. The affine
-callback permits one check per invocation; the present search tests only
-reflexivity.
 # Proof search
 
 `find-engine.bend` indexes law declarations from caller-supplied source texts.
@@ -22,7 +13,7 @@ reflexivity.
 entries and `search` accepts a conclusion or a complete quantified law. Each
 entry retains the law name, zero-based line, full signature and the source's
 imports. The signature is an example of how the law is written, including
-its hypotheses. The disk adapter `find.bend` exposes `run(query, paths)` and
+its hypotheses. The disk adapter `find.bend` exposes `run(~host, query, paths)` and
 returns human text and a JSON object with `matches` and `errors`. JSON lines
 and columns are zero-based; human-readable locations are one-based.
 

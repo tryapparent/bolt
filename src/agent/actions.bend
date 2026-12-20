@@ -170,24 +170,34 @@ def discover(
     gs : List<&2, Goal.Goal> <- probe.next(goals(r, source), source, hole, s => probe(~host, 31n, path, s, docs, hole))
     render(~host, name, input, gs, hole)
 
-# Checker failures use the same error envelope for all three commands.
-def dispatch.result(~host: Bend.Host, name: String, input: Input, hole: String, +r: Bend.RunResult) -> IO(E.Answer):
-  match name r:
-    case "explain" result:
-      IO.pure(E.Answer, explain(result))
-    case _ Bend.RunResult{_ok, raw, 'x'}:
-      IO.pure(E.Answer, E.Answer{"Checker unavailable. " ++ raw, "null", False{}})
-    case _ Bend.RunResult{_ok, raw, 's'}:
-      IO.pure(E.Answer, E.Answer{"Checker interrupted. " ++ raw, "null", False{}})
-    case action result:
-      discover(~host, input, action, hole, result)
+# Branch on the computed flag before inspecting the result. Matching a
+# string literal together with a record expands the fallback for every char.
+def dispatch.result(
+  ~host: Bend.Host,
+  explain_only: Bool,
+  name: String,
+  input: Input,
+  hole: String,
+  r: Bend.RunResult
+) -> IO(E.Answer):
+  match explain_only:
+    case True{}:
+      IO.pure(E.Answer, explain(r))
+    case False{}:
+      match r:
+        case Bend.RunResult{_ok, raw, 'x'}:
+          IO.pure(E.Answer, E.Answer{"Checker unavailable. " ++ raw, "null", False{}})
+        case Bend.RunResult{_ok, raw, 's'}:
+          IO.pure(E.Answer, E.Answer{"Checker interrupted. " ++ raw, "null", False{}})
+        case result:
+          discover(~host, input, name, hole, result)
 
 # Every proof action starts with the synchronized file.
-def dispatch(~host: Bend.Host, +input: Input, name: String, hole: String) -> IO(E.Answer):
+def dispatch(~host: Bend.Host, +input: Input, +name: String, hole: String) -> IO(E.Answer):
   Input{path, source, docs} = input
   do IO<E.Answer>:
     r : Bend.RunResult <- Overlay.run(~host, path, source, docs)
-    dispatch.result(~host, name, input, hole, r)
+    dispatch.result(~host, String.eq(name, "explain"), name, input, hole, r)
 
 # Accept either spelling of the selector.
 def bare(name: String) -> String:
