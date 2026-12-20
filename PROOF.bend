@@ -193,3 +193,4 @@ import ./proofs/DefSignatureRunsToItsColon.bend as PDefSignatureRunsToItsColon
 import ./proofs/NamedRewriteReadsItsProof.bend as PNamedRewriteReadsItsProof
 import ./proofs/LspSemanticTokensFollowTheLegend.bend as PLspSemanticTokensFollowTheLegend
 import ./proofs/LetReadsTheLinesUnderIt.bend as PLetReadsTheLinesUnderIt
+import ./proofs/SnapshotPrefersBuffers.bend as PSnapshotPrefersBuffers
