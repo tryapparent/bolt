@@ -6,7 +6,8 @@
 # the linter on every open, change and save, on the text the editor shows,
 # each file told the role the imports of the tree give it, read as `bolt
 # <path>` reads them (src/lint/plan.bend's graph) on open and save and kept
-# for the changes between.
+# for the changes between. A change clears the old checker result until the
+# next run, because its positions and messages describe an older text.
 import Base
 import ezjson@1.5.0.0/main.bend as Ezjson
 import ezjson@1.5.0.0/src/value.bend as J
@@ -413,11 +414,11 @@ def pub.saved(~fs: F.Files, ~ck: C.Checker, e: Enc.Enc, +uri: String, docs: List
     ms : List<&2, Role.Mark> <- pub.seen(~fs, uri)
     return pub.save(e, uri, C.errors(a), rs, ms, docs)
 
-# change: the linter only
-def pub.changed(~fs: F.Files, e: Enc.Enc, +uri: String, text: String, docs: List<&2, Docs.Doc>) -> IO(Work):
+# change: until a fresh check is available, publish no stale checker errors
+def pub.changed(~fs: F.Files, e: Enc.Enc, +uri: String, text: String, +docs: List<&2, Docs.Doc>) -> IO(Work):
   do IO<Work>:
     rs : List<&2, Maybe<&2, String>> <- pub.configs(~fs, uri)
-    return pub.change(e, uri, text, rs, docs)
+    return pub.open(e, uri, text, [], rs, Docs.marks(docs, uri), docs)
 
 def hover.of(m: Maybe<&2, Nav.Found>) -> J.Json:
   match m:

@@ -74,7 +74,9 @@ stable id (`bolt(style:wrap)`, `S003`),
 each at the level the nearest `bolt.bend` gives its rule: errors as severity
 1, warnings as 2, off ones dropped. The linter is pure, so it runs on the
 text the editor shows: findings follow every edit, and each publish carries
-the checker's last errors with the linter's current findings. The bolt.bend
+the checker's errors from the most recent open or save with the linter's
+current findings. A change clears those errors until the next check, since
+they describe an older text. The bolt.bend
 candidates are the CLI's for the same path and working directory, so the
 findings are exactly what `bolt <path>` grades for that file and text
 (`laws/LspDiagnosticsMatchCli.bend`). What open, change, save and close
