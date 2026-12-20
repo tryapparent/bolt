@@ -48,6 +48,18 @@
       {
         "command": "bend.restartServer",
         "title": "Bend: Restart Language Server"
+      },
+      {
+        "command": "bend.explain",
+        "title": "Bend: Explain File"
+      },
+      {
+        "command": "bend.goal",
+        "title": "Bend: Show Proof Goal"
+      },
+      {
+        "command": "bend.suggest",
+        "title": "Bend: Suggest Proof"
       }
     ],
     "semanticTokenScopes": [

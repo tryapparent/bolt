@@ -8,6 +8,7 @@ const { LanguageClient } = require("vscode-languageclient/node");
 const { locate, serverEnv } = require("./locate.js");
 
 let client;
+let proofOutput;
 
 async function start() {
   // `bolt lsp`: the server stays on the cores, where this work is 2-5x
@@ -50,6 +51,35 @@ async function activate(context) {
     }
     await launch();
   }));
+  proofOutput = vscode.window.createOutputChannel("Bend proof actions");
+  context.subscriptions.push(proofOutput);
+  for (const action of ["explain", "goal", "suggest"]) {
+    context.subscriptions.push(vscode.commands.registerCommand(`bend.${action}`, async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor || editor.document.languageId !== "bend" || editor.document.uri.scheme !== "file") {
+        vscode.window.showErrorMessage("Open a Bend file to use this action.");
+        return;
+      }
+      if (!client || !client.isRunning()) {
+        vscode.window.showErrorMessage("The Bend language server is not running. Run Bend: Restart Language Server.");
+        return;
+      }
+      try {
+        const result = await client.sendRequest(`bolt/${action}`, {
+          textDocument: { uri: editor.document.uri.toString() },
+          position: { line: editor.selection.active.line, character: editor.selection.active.character },
+        });
+        if (!result || typeof result.text !== "string") {
+          throw new Error("The server returned an invalid response.");
+        }
+        proofOutput.clear();
+        proofOutput.appendLine(result.text);
+        proofOutput.show(true);
+      } catch (e) {
+        vscode.window.showErrorMessage(`Bend ${action}: ${e.message}`);
+      }
+    }));
+  }
   await launch();
 }
 

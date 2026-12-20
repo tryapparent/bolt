@@ -194,3 +194,5 @@ import ./proofs/NamedRewriteReadsItsProof.bend as PNamedRewriteReadsItsProof
 import ./proofs/LspSemanticTokensFollowTheLegend.bend as PLspSemanticTokensFollowTheLegend
 import ./proofs/LetReadsTheLinesUnderIt.bend as PLetReadsTheLinesUnderIt
 import ./proofs/SnapshotPrefersBuffers.bend as PSnapshotPrefersBuffers
+
+import ./proofs/AgentActions.bend as PAgentActions

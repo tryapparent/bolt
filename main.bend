@@ -20,6 +20,8 @@ import ./src/lint.bend as Lint
 import ./src/fmt/run.bend as FmtRun
 import ./src/lsp/run.bend as Lsp
 import ./src/stop.bend as Stop
+import ./src/agent/cli.bend as AgentCli
+import ./src/agent/run.bend as AgentRun
 
 # what a subcommand runs, over the files after it
 def dispatch(cmd: Args.Cmd, paths: List<&2, String>) -> IO(Unit):  # noqa: L001 IO driver
@@ -41,7 +43,15 @@ def perform(o: Args.Out) -> IO(Unit):  # noqa: L001 IO driver
     case Args.Go{cmd, paths}:
       dispatch(cmd, paths)
 
+# Route the new commands before the original, law-specified Shake parser.
+def route(r: Maybe<&2, AgentCli.Request>, av: List<&2, String>) -> IO(Unit):  # noqa: L001 IO driver
+  match r:
+    case Some{request}:
+      AgentRun.run(request)
+    case None{}:
+      perform(Args.out(Args.parse(Args.line(av))))
+
 def main() -> IO(Unit):  # noqa: L001 IO entry point
   do IO<Unit>:
     +av : List<&2, String> <- Args.argv()
-    perform(Args.out(Args.parse(Args.line(av))))
+    route(AgentCli.recognize(av), av)

@@ -209,3 +209,5 @@ import ./laws/NamedRewriteReadsItsProof.bend as NamedRewriteReadsItsProof
 import ./laws/LspSemanticTokensFollowTheLegend.bend as LspSemanticTokensFollowTheLegend
 import ./laws/LetReadsTheLinesUnderIt.bend as LetReadsTheLinesUnderIt
 import ./laws/SnapshotPrefersBuffers.bend as SnapshotPrefersBuffers
+
+import ./laws/AgentActions.bend as AgentActions

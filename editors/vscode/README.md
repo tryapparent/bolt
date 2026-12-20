@@ -39,3 +39,11 @@ Nothing found is an error message naming every directory it looked in and the
 checkout binary it looked for. `tests/locate.js`, off the repo root, drives
 all of this with a made-up home and PATH and then starts a real session on
 what it resolved; `tests/bare.bend` runs it in the gate.
+
+## Proof actions
+
+The command palette offers **Bend: Explain File**, **Bend: Show Proof Goal**,
+and **Bend: Suggest Proof** for the active Bend file. Results appear in the
+Bend proof actions output channel. These actions require a language server
+that implements the corresponding `bolt/*` requests; the shared engine
+currently reports unavailable until those actions are connected.
