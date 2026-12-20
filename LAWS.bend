@@ -218,6 +218,7 @@ import ./laws/CheckerProfileRows.bend as CheckerProfileRows
 import ./laws/SuggestReportsOnlyAccepted.bend as SuggestReportsOnlyAccepted
 
 import ./laws/ExplainRetainsReport.bend as ExplainRetainsReport
+import ./laws/ExplainTracksArgumentPath.bend as ExplainTracksArgumentPath
 import ./laws/FindEmptyIndex.bend as FindEmptyIndex
 import ./laws/FindMatchesUppercaseBinders.bend as FindMatchesUppercaseBinders
 import ./laws/FindAvoidsCapture.bend as FindAvoidsCapture

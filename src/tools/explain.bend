@@ -90,12 +90,41 @@ def position.step(token: String, stack: List<&2, U32>) -> List<&2, U32>:
     case _ xs:
       xs
 
-def position.go(a: List<&2, Char>, b: List<&2, Char>, +stack: List<&2, U32>) -> List<&2, U32>:
+# The argument stack, literal mode, and whether the previous char could start an arrow.
+type PathState is Data:
+  PathState{stack: List<&2, U32>, mode: Lex.Mode, arrow: Bool}
+
+# Read one unquoted character, treating -> and => as ordinary term text.
+def position.outside(token: String, arrow: Bool, stack: List<&2, U32>) -> PathState:
+  match token arrow:
+    case "\"" _:
+      PathState{stack, Lex.InStr{}, False{}}
+    case "'" _:
+      PathState{stack, Lex.InChar{}, False{}}
+    case "-" _:
+      PathState{stack, Lex.Fresh{}, True{}}
+    case "=" _:
+      PathState{stack, Lex.Fresh{}, True{}}
+    case ">" True{}:
+      PathState{stack, Lex.Fresh{}, False{}}
+    case other _:
+      PathState{position.step(other, stack), Lex.Fresh{}, False{}}
+
+def position.read(mode: Lex.Mode, c: Char, arrow: Bool, stack: List<&2, U32>) -> PathState:
+  match mode:
+    case Lex.Fresh{}:
+      position.outside(SCon{c, ""}, arrow, stack)
+    case literal:
+      PathState{stack, Lex.after(literal, Lex.classify(c)), False{}}
+
+def position.go(a: List<&2, Char>, b: List<&2, Char>, +st: PathState) -> List<&2, U32>:
   match a b:
     case Con{+h, t} Con{k, u}:
+      PathState{+stack, mode, arrow} = st
       Lazy.stop(List<&2, U32>, Bool.not(Char.is_eq(h, k)), stack,
-        _v => position.go(t, u, position.step(SCon{h, ""}, stack)))
+        _v => position.go(t, u, position.read(mode, h, arrow, stack)))
     case _ _:
+      PathState{stack, _mode, _arrow} = st
       stack
 
 def position.show(xs: List<&2, U32>) -> List<&2, String>:
@@ -107,7 +136,8 @@ def position.show(xs: List<&2, U32>) -> List<&2, String>:
 
 # Nested argument numbers leading to the first difference, outermost first.
 def position(a: String, b: String) -> String:
-  String.join(position.show(List.reverse(&2, U32, position.go(String.to_list(a), String.to_list(b), []))), ".")
+  path = position.go(String.to_list(a), String.to_list(b), PathState{[], Lex.Fresh{}, False{}})
+  String.join(position.show(List.reverse(&2, U32, path)), ".")
 
 # Format a focused pair for a person.
 def detail.pair(+at: String, pair: String & String) -> String:
