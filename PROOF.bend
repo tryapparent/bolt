@@ -200,3 +200,5 @@ import ./proofs/AgentActions.bend as PAgentActions
 import ./proofs/CheckerProfiles.bend as CheckerProfiles
 
 import ./proofs/SuggestReportsOnlyAccepted.bend as PSuggestReportsOnlyAccepted
+
+import ./proofs/ExplainRetainsReport.bend as PExplainRetainsReport
