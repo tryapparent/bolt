@@ -143,6 +143,11 @@ def run(~host: Bend.Host, +path: String, text: String, docs: List<&2, Docs.Doc>)
     +root : String <- Bend.store(host, "", "", "")
     run.start(~host, String.is_empty(root), root, path, Some{text}, docs)
 
+# Clear the first report only when the companion's proof verdict is confirmed.
+def settle.result(r: Bend.RunResult, ds: List<&2, Rep.Diag>) -> C.Answer:
+  Bend.RunResult{ok, output, _tag} = r
+  C.Checked{Bool.pick(List<&2, Rep.Diag>, S.verified(ok, output), [], ds)}
+
 # Resolve a companion proof against the same buffers.
 def settle(
   ~host: Bend.Host,
@@ -157,7 +162,7 @@ def settle(
       do IO<C.Answer>:
         +root : String <- Bend.store(host, "", "", "")
         r : Bend.RunResult <- run.start(~host, String.is_empty(root), root, p, None{}, docs)
-        return C.proved(C.answer(None{}, Bend.tagged(r)), ds)
+        return settle.result(r, ds)
 
 # Report failed launches separately from clean checks.
 def diagnostics(+r: Bend.RunResult, text: String) -> List<&2, Rep.Diag>:

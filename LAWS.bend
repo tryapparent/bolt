@@ -221,3 +221,4 @@ import ./laws/FindEmptyIndex.bend as FindEmptyIndex
 import ./laws/FindMatchesUppercaseBinders.bend as FindMatchesUppercaseBinders
 import ./laws/ProofActionBoundaries.bend as ProofActionBoundaries
 import ./laws/IsolatedActions.bend as IsolatedActions
+import ./laws/ProofFollowupPreservesDiagnostics.bend as ProofFollowupPreservesDiagnostics

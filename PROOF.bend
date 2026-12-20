@@ -206,3 +206,4 @@ import ./proofs/FindEmptyIndex.bend as PFindEmptyIndex
 import ./proofs/FindMatchesUppercaseBinders.bend as PFindMatchesUppercaseBinders
 import ./proofs/ProofActionBoundaries.bend as PProofActionBoundaries
 import ./proofs/IsolatedActions.bend as PIsolatedActions
+import ./proofs/ProofFollowupPreservesDiagnostics.bend as PProofFollowupPreservesDiagnostics
