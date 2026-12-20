@@ -64,11 +64,20 @@ Term bolt_snapshot_run(Env e, Term* f, IoWork* w) {
   if (!rn && !bolt_snapshot_dir) {
     const char *tmp = getenv("TMPDIR");
     if (!tmp || *tmp != '/') tmp = "/tmp";
-    size_t len = strlen(tmp) + 32;
-    char *dir = malloc(len);
-    snprintf(dir, len, "%s/bolt-snapshot-XXXXXX", tmp);
-    if (mkdtemp(dir)) out = bolt_snapshot_dir = dir;
-    else free(dir);
+    // The compiler resolves paths before reporting them. Use the same
+    // canonical prefix so the overlay can strip it from diagnostics.
+    char *parent = realpath(tmp, NULL);
+    if (parent) {
+      const char *slash = !strcmp(parent, "/") ? "" : "/";
+      size_t len = strlen(parent) + 32;
+      char *dir = malloc(len);
+      if (dir) {
+        snprintf(dir, len, "%s%sbolt-snapshot-XXXXXX", parent, slash);
+        if (mkdtemp(dir)) out = bolt_snapshot_dir = dir;
+        else free(dir);
+      }
+      free(parent);
+    }
   } else if (bolt_snapshot_dir && !strcmp(root, bolt_snapshot_dir)) {
     if (!pn) {
       bolt_snapshot_remove(bolt_snapshot_dir);
