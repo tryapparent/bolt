@@ -31,7 +31,8 @@ setTimeout(() => fail("timed out"), 60000);
 
 (async () => {
   const fixture = path.join(__dirname, "..", "fixtures", "mistyped.bend");
-  const uri = "file://" + fixture;
+  // Preserve the client's URI while resolving imports by normalized path.
+  const uri = require("url").pathToFileURL(fixture).href.replace("/mistyped.bend", "/extra/../mistyped.bend");
   send({ jsonrpc: "2.0", id: 1, method: "initialize", params: { note: "é€😀" } });
   const init = await recv();
   if (!init.result.capabilities.hoverProvider) fail("no hover capability");
@@ -70,10 +71,22 @@ setTimeout(() => fail("timed out"), 60000);
   change(uri, fixed, 4);
   await published(uri, false);
   await published(live, false);
+  send({ jsonrpc: "2.0", method: "textDocument/didClose", params: { textDocument: { uri } } });
+  await published(uri, false);
+  await published(live, true);
+  send({ jsonrpc: "2.0", method: "textDocument/didOpen",
+    params: { textDocument: { uri, version: 5, text: fixed } } });
+  await published(uri, false);
+  await published(live, false);
   const proof = "import Base\n\n# é€😀\nlaw same:\n  for n: Nat\n  {n == n : Nat}\n\ndef same(n):\n  ?step\n";
   const request = async action => {
-    send({ jsonrpc: "2.0", id: 8, method: "bolt/" + action, params: { textDocument: { uri: live }, query: "{x == x : Nat}" } });
-    const { result } = await recv();
+    const method = "bolt/" + action;
+    const params = { textDocument: { uri: live }, query: "{x == x : Nat}" };
+    const id = action === "goal" ? 0 : action;
+    send({ jsonrpc: "2.0", method, params });
+    send({ jsonrpc: "2.0", id, method, params });
+    const { result, id: reply } = await recv();
+    if (reply !== id) fail("unexpected response to notification or wrong request id");
     if (!result?.ok || result.version !== 1 || result.command !== action) fail("bad " + action + " response");
     return result.data;
   };
@@ -86,6 +99,13 @@ setTimeout(() => fail("timed out"), 60000);
   change(live, proof.replace("n == n", "n == 0n"), 3);
   await published(live, true);
   if ((await request("suggest")).solutions.length) fail("suggested a false proof");
+  // Split law and proof across two unsaved documents with an import alias.
+  change(uri, proof.split("def same")[0], 6);
+  await published(uri, true);
+  change(live, "import Base\nimport ./mistyped.bend as L\n\ndef L.same(n):\n  ?step\n", 4);
+  await published(live, true);
+  if ((await request("goal")).goals[0]?.name !== "step") fail("aliased goal");
+  if ((await request("suggest")).solutions[0] !== "{==}") fail("aliased suggestion");
   for (const target of [live, uri]) {
     send({ jsonrpc: "2.0", method: "textDocument/didClose", params: { textDocument: { uri: target } } });
     await published(target, false);

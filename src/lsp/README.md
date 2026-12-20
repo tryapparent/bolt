@@ -128,8 +128,8 @@ across files, percent-encoded URIs when matching open documents.
 By default the checker runs `bend` from `PATH` and inherits `BEND_LIB`. To
 select a compiler and dependency store per project or lane, set
 `BOLT_PROFILES` in the environment that starts bolt to a trusted UTF-8 file.
-Each line contains three tab-separated fields: an absolute project directory,
-an absolute compiler executable, and its `BEND_LIB` directory. A `-` in the
+Each line (LF or CRLF) contains three tab-separated fields, an absolute project directory,
+an absolute compiler executable, and an absolute `BEND_LIB` directory. A `-` in the
 compiler or library field inherits that process default. For example (the
 separators below are tabs):
 
