@@ -1,0 +1,3 @@
+interface:
+  display_name: "Bend 2 Development"
+  short_description: "Write and verify Bend 2 proofs with Bolt"

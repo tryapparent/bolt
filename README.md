@@ -173,6 +173,9 @@ are opt-in: a project that keeps laws turns each on by name. Every rule, and the
 
 ## Develop
 
+The [Bend 2 development skill](.agents/skills/bend2-development/SKILL.md)
+walks coding agents through proof search, compiler errors and verification.
+
 The gate is [ez](https://github.com/Emerging-Patterns/ez), a separate binary
 from a separate repo:
 
