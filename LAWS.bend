@@ -224,5 +224,6 @@ import ./laws/FindEmptyIndex.bend as FindEmptyIndex
 import ./laws/FindMatchesUppercaseBinders.bend as FindMatchesUppercaseBinders
 import ./laws/FindAvoidsCapture.bend as FindAvoidsCapture
 import ./laws/ProofActionBoundaries.bend as ProofActionBoundaries
+import ./laws/LspProofActionsRequireId.bend as LspProofActionsRequireId
 import ./laws/IsolatedActions.bend as IsolatedActions
 import ./laws/ProofFollowupPreservesDiagnostics.bend as ProofFollowupPreservesDiagnostics

@@ -648,14 +648,27 @@ def handle.standard(
     w : Work <- work(~fs, ~ck, e, m, Ezjson.get(msg, "params"), docs)
     return step(m, id_of(msg), w)
 
-# Custom requests use the same one-response path as standard requests.
-def handle.proof(~ck: C.Checker, +action: String, +msg: J.Json, +docs: List<&2, Docs.Doc>) -> IO(Out):
-  +params = Ezjson.get(msg, "params")
-  key = Bool.pick(String, String.eq(action, "find"), "query", "hole")
-  hole = Maybe.default(&2, String, Ezjson.as_str(Ezjson.get(params, key)), "")
-  do IO<Out>:
-    raw : String <- C.request(ck, action, Proto.path(uri_of(params)), hole, docs)
-    return step.go(RRequest{}, id_of(msg), answered(Maybe.default(&2, J.Json, Ezjson.parse(raw), J.JNull{}), docs))
+def handle.proof.go(
+  has_id: Bool,
+  ck: C.Checker,
+  +action: String,
+  +msg: J.Json,
+  +docs: List<&2, Docs.Doc>
+) -> IO(Out):
+  match has_id:
+    case False{}:
+      IO.pure(Out, Out{[], False{}, docs})
+    case True{}:
+      +params = Ezjson.get(msg, "params")
+      key = Bool.pick(String, String.eq(action, "find"), "query", "hole")
+      hole = Maybe.default(&2, String, Ezjson.as_str(Ezjson.get(params, key)), "")
+      do IO<Out>:
+        raw : String <- C.request(ck, action, Proto.path(uri_of(params)), hole, docs)
+        return step.go(RRequest{}, id_of(msg), answered(Maybe.default(&2, J.Json, Ezjson.parse(raw), J.JNull{}), docs))
+
+# Only a custom request runs the checker and gets a response.
+def handle.proof(ck: C.Checker, action: String, +msg: J.Json, docs: List<&2, Docs.Doc>) -> IO(Out):
+  handle.proof.go(Ezjson.has(msg, "id"), ck, action, msg, docs)
 
 def handle.named(
   ~fs: F.Files,
@@ -668,7 +681,7 @@ def handle.named(
 ) -> IO(Out):
   match proof:
     case True{}:
-      handle.proof(~ck, String.drop(name, 5n), msg, docs)
+      handle.proof(ck, String.drop(name, 5n), msg, docs)
     case False{}:
       handle.standard(~fs, ~ck, e, msg, docs)
 

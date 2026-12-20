@@ -209,5 +209,6 @@ import ./proofs/FindEmptyIndex.bend as PFindEmptyIndex
 import ./proofs/FindMatchesUppercaseBinders.bend as PFindMatchesUppercaseBinders
 import ./proofs/FindAvoidsCapture.bend as PFindAvoidsCapture
 import ./proofs/ProofActionBoundaries.bend as PProofActionBoundaries
+import ./proofs/LspProofActionsRequireId.bend as PLspProofActionsRequireId
 import ./proofs/IsolatedActions.bend as PIsolatedActions
 import ./proofs/ProofFollowupPreservesDiagnostics.bend as PProofFollowupPreservesDiagnostics
