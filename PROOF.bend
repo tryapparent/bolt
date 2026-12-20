@@ -203,5 +203,6 @@ import ./proofs/SuggestReportsOnlyAccepted.bend as PSuggestReportsOnlyAccepted
 
 import ./proofs/ExplainRetainsReport.bend as PExplainRetainsReport
 import ./proofs/FindEmptyIndex.bend as PFindEmptyIndex
+import ./proofs/FindMatchesUppercaseBinders.bend as PFindMatchesUppercaseBinders
 import ./proofs/ProofActionBoundaries.bend as PProofActionBoundaries
 import ./proofs/IsolatedActions.bend as PIsolatedActions

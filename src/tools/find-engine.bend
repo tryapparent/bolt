@@ -165,10 +165,12 @@ def used.go(xs: List<&2, Rename>, +value: String, hit: Bool) -> Bool:
 def used(xs: List<&2, Rename>, value: String) -> Bool:
   used.go(xs, value, False{})
 
-# A query variable must be an unqualified identifier, not arbitrary syntax.
+# Query variables include unqualified uppercase identifiers such as type binders.
 def variable.tokens(ts: List<&2, Lex.Tok>) -> Bool:
   match ts:
     case Con{Lex.Tok{Lex.TName{}, _s, _l, _c}, Nil{}}:
+      True{}
+    case Con{Lex.Tok{Lex.TUpper{}, _s, _l, _c}, Nil{}}:
       True{}
     case _other:
       False{}
