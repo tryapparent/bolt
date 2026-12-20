@@ -213,6 +213,7 @@ import ./laws/SnapshotPrefersBuffers.bend as SnapshotPrefersBuffers
 import ./laws/AgentActions.bend as AgentActions
 
 import ./laws/CheckerProfiles.bend as CheckerProfiles
+import ./laws/CheckerProfileRows.bend as CheckerProfileRows
 
 import ./laws/SuggestReportsOnlyAccepted.bend as SuggestReportsOnlyAccepted
 

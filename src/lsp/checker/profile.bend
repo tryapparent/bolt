@@ -13,16 +13,33 @@ def default() -> Profile:
 # A complete profile row; other lines, including comments, are ignored.
 def row.parts(parts: List<&2, String>) -> Maybe<&2, Profile>:
   match parts:
-    case Con{+root, Con{+compiler, Con{lib, Nil{}}}}:
-      valid = Bool.and(String.starts_with(root, "/"), Bool.or(String.eq(compiler, "-"), String.starts_with(compiler, "/")))
+    case Con{+root, Con{+compiler, Con{+lib, Nil{}}}}:
+      root_ok = String.starts_with(root, "/")
+      compiler_ok = Bool.or(String.eq(compiler, "-"), String.starts_with(compiler, "/"))
+      lib_ok = Bool.or(String.eq(lib, "-"), String.starts_with(lib, "/"))
+      valid = Bool.and(root_ok, Bool.and(compiler_ok, lib_ok))
       Bool.pick(Maybe<&2, Profile>, valid, Some{Profile{root, compiler, lib}}, None{})
     case _:
       None{}
 
-# Parse one tab-separated root, compiler, BEND_LIB row. Only absolute roots
-# and literal absolute compiler paths (or the default) are accepted.
+# NUL cannot be passed literally in a native executable path or environment.
+def row.fields(+line: String) -> Maybe<&2, Profile>:
+  Bool.pick(Maybe<&2, Profile>, String.contains(line, "\0"), None{}, row.parts(String.split(line, '\t')))
+
+# A line can have one terminal carriage return from a CRLF ending.
+def row.ending(parts: List<&2, String>) -> Maybe<&2, Profile>:
+  match parts:
+    case Con{line, Nil{}}:
+      row.fields(line)
+    case Con{line, Con{SNil{}, Nil{}}}:
+      row.fields(line)
+    case _:
+      None{}
+
+# Parse three tab-separated fields. The root is absolute, and the compiler
+# and BEND_LIB are absolute paths or the literal default marker.
 def row(line: String) -> Maybe<&2, Profile>:
-  row.parts(String.split(line, '\t'))
+  row.ending(String.split(line, '\r'))
 
 # A root matches a whole path component, not a similarly named sibling.
 def matches(+root: String, +path: String) -> Bool:
