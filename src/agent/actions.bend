@@ -80,7 +80,7 @@ def suggest(~host: Bend.Host, +input: Input, gs: List<&2, Goal.Goal>, want: Stri
         xs : List<&2, String> <- candidates(~host, terms, input, hole)
         return answer(Suggest.report(path, hole, xs))
 
-def probe.more(
+def probe.more.scan(
   scan: Suggest.Scan,
   g: Goal.Goal,
   keep: Bool,
@@ -94,21 +94,37 @@ def probe.more(
         +gs : List<&2, Goal.Goal> <- go(String.join(List.reverse(&2, String, parts), ""))
         return Bool.pick(List<&2, Goal.Goal>, keep, g <> gs, gs)
 
+# A first match ends discovery before scanning or checking another snapshot.
+def probe.more(
+  first: Bool,
+  keep: Bool,
+  +g: Goal.Goal,
+  source: String,
+  go: String -> IO(List<&2, Goal.Goal>)
+) -> IO(List<&2, Goal.Goal>):
+  match first keep:
+    case True{} True{}:
+      IO.pure(List<&2, Goal.Goal>, [g])
+    case _first +selected:
+      Goal.Goal{name, _ty, _ctx, _place, _line} = g
+      scan = Suggest.scan(Lex.tokens(source), name, "?TODO", Suggest.State{False{}, 0n, []})
+      probe.more.scan(scan, g, selected, go)
+
 # The compiler stops at the first type error. Mask each earlier named hole
 # with the official TODO syntax for discovery only, never for certification.
 def probe.next(
   gs: List<&2, Goal.Goal>,
   source: String,
-  +want: String,
+  first: Bool,
+  want: String,
   go: String -> IO(List<&2, Goal.Goal>)
 ) -> IO(List<&2, Goal.Goal>):
   match gs:
     case Nil{}:
       IO.pure(List<&2, Goal.Goal>, [])
     case Con{+g, _rest}:
-      Goal.Goal{+name, _ty, _ctx, _place, _line} = g
-      scan = Suggest.scan(Lex.tokens(source), name, "?TODO", Suggest.State{False{}, 0n, []})
-      probe.more(scan, g, Goal.selected(name, want), go)
+      Goal.Goal{name, _ty, _ctx, _place, _line} = g
+      probe.more(first, Goal.selected(name, want), g, source, go)
 
 # Parse only this file's goals.
 def goals(r: Bend.RunResult, source: String) -> List<&2, Goal.Goal>:
@@ -122,6 +138,7 @@ def probe(
   +path: String,
   +source: String,
   +docs: List<&2, Docs.Doc>,
+  +first: Bool,
   +want: String
 ) -> IO(List<&2, Goal.Goal>):
   match fuel:
@@ -130,7 +147,7 @@ def probe(
     case 1n+f:
       do IO<List<&2, Goal.Goal>>:
         r : Bend.RunResult <- Overlay.run(~host, path, source, docs)
-        probe.next(goals(r, source), source, want, s => probe(~host, f, path, s, docs, want))
+        probe.next(goals(r, source), source, first, want, s => probe(~host, f, path, s, docs, first, want))
 
 # Emit all selected goals as one response.
 def report(path: String, +gs: List<&2, Goal.Goal>) -> E.Answer:
@@ -157,17 +174,27 @@ def render(~host: Bend.Host, name: String, input: Input, gs: List<&2, Goal.Goal>
     case _suggest:
       suggest(~host, input, gs, hole)
 
+# Only an unfiltered goal request needs to collect further matches.
+def probe.first(name: String, hole: String) -> Bool:
+  match name:
+    case "goal":
+      Bool.not(String.is_empty(hole))
+    case _suggest:
+      True{}
+
 # Mask only for goal discovery. Verification always sees the unmasked input.
 def discover(
   ~host: Bend.Host,
   +input: Input,
-  name: String,
+  +name: String,
   +hole: String,
   +r: Bend.RunResult
 ) -> IO(E.Answer):
   Input{+path, +source, docs} = input
   do IO<E.Answer>:
-    gs : List<&2, Goal.Goal> <- probe.next(goals(r, source), source, hole, s => probe(~host, 31n, path, s, docs, hole))
+    +first : Bool = probe.first(name, hole)
+    gs : List<&2, Goal.Goal> <- probe.next(goals(r, source), source, first, hole,
+      s => probe(~host, 31n, path, s, docs, first, hole))
     render(~host, name, input, gs, hole)
 
 # Branch on the computed flag before inspecting the result. Matching a

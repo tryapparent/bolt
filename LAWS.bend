@@ -212,6 +212,7 @@ import ./laws/LetReadsTheLinesUnderIt.bend as LetReadsTheLinesUnderIt
 import ./laws/SnapshotPrefersBuffers.bend as SnapshotPrefersBuffers
 
 import ./laws/AgentActions.bend as AgentActions
+import ./laws/GoalDiscoveryStopsAtMatch.bend as GoalDiscoveryStopsAtMatch
 
 import ./laws/CheckerProfiles.bend as CheckerProfiles
 import ./laws/CheckerProfileRows.bend as CheckerProfileRows

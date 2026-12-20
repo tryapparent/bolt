@@ -197,6 +197,7 @@ import ./proofs/LetReadsTheLinesUnderIt.bend as PLetReadsTheLinesUnderIt
 import ./proofs/SnapshotPrefersBuffers.bend as PSnapshotPrefersBuffers
 
 import ./proofs/AgentActions.bend as PAgentActions
+import ./proofs/GoalDiscoveryStopsAtMatch.bend as PGoalDiscoveryStopsAtMatch
 
 import ./proofs/CheckerProfiles.bend as CheckerProfiles
 import ./proofs/CheckerProfileRows.bend as CheckerProfileRows
