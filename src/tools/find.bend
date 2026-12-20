@@ -3,8 +3,7 @@
 import Base
 import ezjson@1.5.0.0/main.bend as Json
 import ezjson@1.5.0.0/src/value.bend as J
-import ../walk/disk.bend as Walk
-import ../lsp/files/disk.bend as Disk
+import ../lsp/checker/service.bend as Bend
 import ./find-engine.bend as Engine
 
 # A directory's entries as paths, including marked subdirectories.
@@ -41,6 +40,7 @@ def loaded.file(m: Maybe<&2, String>, path: String, result: Loaded) -> Loaded:
 
 # A directory expands into its queue; a file is read once.
 def load.path(
+  ~host: Bend.Host,
   dir: Bool,
   +p: String,
   t: List<&2, String>,
@@ -50,15 +50,15 @@ def load.path(
   match dir:
     case True{}:
       do IO<Loaded>:
-        names : List<&2, String> <- Walk.entries(p)
+        names : List<&2, String> <- Bend.entries(host, p)
         rest(List.append(&2, String, paths(names, p), t), acc)
     case False{}:
       do IO<Loaded>:
-        text : Maybe<&2, String> <- Disk.read(p)
+        text : Maybe<&2, String> <- Bend.read(host, p)
         rest(t, loaded.file(text, p, acc))
 
 # Walk a bounded queue. Each consumed path spends fuel, including directories.
-def load(fuel: Nat, queue: List<&2, String>, acc: Loaded) -> IO(Loaded):
+def load(~host: Bend.Host, fuel: Nat, queue: List<&2, String>, acc: Loaded) -> IO(Loaded):
   match fuel queue:
     case 0n Nil{}:
       IO.pure(Loaded, acc)
@@ -68,8 +68,8 @@ def load(fuel: Nat, queue: List<&2, String>, acc: Loaded) -> IO(Loaded):
       IO.pure(Loaded, acc)
     case 1n+f Con{+p, t}:
       do IO<Loaded>:
-        dir : Bool <- Walk.is_dir(p)
-        load.path(dir, p, t, acc, q => a => load(f, q, a))
+        dir : Bool <- Bend.is_dir(host, p)
+        load.path(~host, dir, p, t, acc, q => a => load(~host, f, q, a))
 
 # Strings as JSON array elements.
 def strings(xs: List<&2, String>) -> List<&2, J.Json>:
@@ -118,7 +118,7 @@ def default.paths(paths: List<&2, String>) -> List<&2, String>:
       other
 
 # Run against explicit files or directories. An empty path list searches '.'.
-def run(query: String, paths: List<&2, String>) -> IO(String & String):
+def run(~host: Bend.Host, query: String, paths: List<&2, String>) -> IO(String & String):
   do IO<String & String>:
-    result : Loaded <- load(100000n, default.paths(paths), Loaded{[], []})
+    result : Loaded <- load(~host, 100000n, default.paths(paths), Loaded{[], []})
     return render(query, result)

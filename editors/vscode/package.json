@@ -40,6 +40,7 @@
         "bend.server.path": {
           "type": "string",
           "default": "",
+          "scope": "machine",
           "description": "Path to bolt. Empty: `bolt` on PATH (which includes ~/.nix-profile/bin, ~/.local/bin, ~/.bend/bin and ~/.bun/bin), then bin/bolt.bin of a checkout this extension is being run from."
         }
       }
@@ -48,6 +49,10 @@
       {
         "command": "bend.restartServer",
         "title": "Bend: Restart Language Server"
+      },
+      {
+        "command": "bend.find",
+        "title": "Bend: Find Laws in Open Files"
       },
       {
         "command": "bend.explain",

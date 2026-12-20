@@ -649,9 +649,10 @@ def handle.standard(
     return step(m, id_of(msg), w)
 
 # Custom requests use the same one-response path as standard requests.
-def handle.proof(~ck: C.Checker, action: String, +msg: J.Json, +docs: List<&2, Docs.Doc>) -> IO(Out):
+def handle.proof(~ck: C.Checker, +action: String, +msg: J.Json, +docs: List<&2, Docs.Doc>) -> IO(Out):
   +params = Ezjson.get(msg, "params")
-  hole = Maybe.default(&2, String, Ezjson.as_str(Ezjson.get(params, "hole")), "")
+  key = Bool.pick(String, String.eq(action, "find"), "query", "hole")
+  hole = Maybe.default(&2, String, Ezjson.as_str(Ezjson.get(params, key)), "")
   do IO<Out>:
     raw : String <- C.request(ck, action, Proto.path(uri_of(params)), hole, docs)
     return step.go(RRequest{}, id_of(msg), answered(Maybe.default(&2, J.Json, Ezjson.parse(raw), J.JNull{}), docs))
@@ -665,6 +666,8 @@ def handle.named(
   docs: List<&2, Docs.Doc>
 ) -> IO(Out):
   match name:
+    case "bolt/find":
+      handle.proof(~ck, "find", msg, docs)
     case "bolt/goal":
       handle.proof(~ck, "goal", msg, docs)
     case "bolt/suggest":

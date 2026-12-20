@@ -15,6 +15,7 @@
 # it, and LAWS.bend states what src/stop.bend's say and leave do.
 # Everything under src/ is internal.
 import Base
+import ./src/lsp/checker/host.bend as Host
 import ./src/args.bend as Args
 import ./src/lint.bend as Lint
 import ./src/fmt/run.bend as FmtRun
@@ -57,7 +58,7 @@ def general(av: List<&2, String>) -> IO(Unit):  # noqa: L001 IO driver
 def route(r: Maybe<&2, AgentCli.Request>, av: List<&2, String>) -> IO(Unit):  # noqa: L001 IO driver
   match r:
     case Some{request}:
-      AgentRun.live(request, Actions.run)
+      AgentRun.live(request, n => args => Actions.run(~Host.new(), n, args))
     case None{}:
       general(Args.line(av))
 

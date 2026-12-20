@@ -86,7 +86,7 @@
             entry = "src/lsp/tests/checker.bend";
             wrapFlags = [ "+RTS" "--gpu" "off" "-RTS" ];
           };
-          lsp = pkgs.runCommand "bolt-lsp" { nativeBuildInputs = [ pkgs.nodejs ]; } ''
+          lsp = pkgs.runCommand "bolt-lsp" { nativeBuildInputs = [ pkgs.nodejs bend ]; } ''
             cp -r ${self} tree
             chmod -R u+w tree
             cd tree

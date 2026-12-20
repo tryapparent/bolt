@@ -53,7 +53,7 @@ async function activate(context) {
   }));
   proofOutput = vscode.window.createOutputChannel("Bend proof actions");
   context.subscriptions.push(proofOutput);
-  for (const action of ["explain", "goal", "suggest"]) {
+  for (const action of ["find", "explain", "goal", "suggest"]) {
     context.subscriptions.push(vscode.commands.registerCommand(`bend.${action}`, async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor || editor.document.languageId !== "bend" || editor.document.uri.scheme !== "file") {
@@ -65,15 +65,22 @@ async function activate(context) {
         return;
       }
       try {
+        const query = editor.document.getText(editor.selection).trim();
+        if (action === "find" && !query) {
+          vscode.window.showInformationMessage("Select a conclusion or quantified signature to search open Bend files.");
+          return;
+        }
+        const range = editor.document.getWordRangeAtPosition(editor.selection.active, /\?[A-Za-z_]\w*/);
+        const hole = range ? editor.document.getText(range) : "";
         const result = await client.sendRequest(`bolt/${action}`, {
           textDocument: { uri: editor.document.uri.toString() },
-          position: { line: editor.selection.active.line, character: editor.selection.active.character },
+          ...(action === "find" ? { query } : { hole }),
         });
         if (!result || typeof result.text !== "string") {
           throw new Error("The server returned an invalid response.");
         }
         proofOutput.clear();
-        proofOutput.appendLine(result.text);
+        proofOutput.appendLine(result.text || "No matching laws in open Bend files.");
         proofOutput.show(true);
       } catch (e) {
         vscode.window.showErrorMessage(`Bend ${action}: ${e.message}`);

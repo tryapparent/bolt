@@ -2,15 +2,16 @@
 import Base
 import ./engine.bend as E
 import ../tools/find.bend as Find
+import ../tools/find-engine.bend as Index
+import ../lsp/proto.bend as Proto
 import ../tools/explain.bend as Explain
 import ../tools/goal.bend as Goal
 import ../tools/suggest.bend as Suggest
 import ../syntax/lex.bend as Lex
 import ../lsp/checker/overlay.bend as Overlay
 import ../lsp/checker/snapshot.bend as Snapshot
-import ../lsp/checker/bend.bend as Bend
+import ../lsp/checker/service.bend as Bend
 import ../lsp/docs.bend as Docs
-import ../lsp/files/disk.bend as Disk
 import ezjson@1.5.0.0/main.bend as Json
 import ezjson@1.5.0.0/src/value.bend as J
 
@@ -29,25 +30,26 @@ def valid(r: Bend.RunResult) -> Bool:
   Snapshot.verified(ok, text)
 
 # Only a unique substitution in the original source may be certified.
-def attempt(s: Suggest.Scan, path: String, docs: List<&2, Docs.Doc>) -> IO(Bool):
+def attempt(~host: Bend.Host, s: Suggest.Scan, path: String, docs: List<&2, Docs.Doc>) -> IO(Bool):
   match s:
     case Suggest.Scan{1n+0n, parts}:
       do IO<Bool>:
-        r : Bend.RunResult <- Overlay.run(path, String.join(List.reverse(&2, String, parts), ""), docs)
+        r : Bend.RunResult <- Overlay.run(~host, path, String.join(List.reverse(&2, String, parts), ""), docs)
         return valid(r)
     case _other:
       IO.pure(Bool, False{})
 
 # Verify each expression independently. Keep the successful ones only.
-def candidates(xs: List<&2, String>, +input: Input, +hole: String) -> IO(List<&2, String>):
+def candidates(~host: Bend.Host, xs: List<&2, String>, +input: Input, +hole: String) -> IO(List<&2, String>):
   match xs:
     case Nil{}:
       IO.pure(List<&2, String>, [])
     case Con{+x, rest}:
       Input{path, source, docs} = input
       do IO<List<&2, String>>:
-        ok : Bool <- attempt(Suggest.scan(Lex.tokens(source), hole, x, Suggest.State{False{}, 0n, []}), path, docs)
-        more : List<&2, String> <- candidates(rest, input, hole)
+        scan : Suggest.Scan = Suggest.scan(Lex.tokens(source), hole, x, Suggest.State{False{}, 0n, []})
+        ok : Bool <- attempt(~host, scan, path, docs)
+        more : List<&2, String> <- candidates(~host, rest, input, hole)
         return Suggest.accepted(ok, x, more)
 
 # Name before the first colon of a context entry.
@@ -67,14 +69,15 @@ def locals(lines: List<&2, String>) -> List<&2, String>:
       locals.one(String.split(h, ':'), locals(t))
 
 # A goal provides names only. Every solution still requires a full check.
-def suggest(+input: Input, gs: List<&2, Goal.Goal>, want: String) -> IO(E.Answer):
+def suggest(~host: Bend.Host, +input: Input, gs: List<&2, Goal.Goal>, want: String) -> IO(E.Answer):
   Input{+path, _src, _docs} = input
   match gs:
     case Nil{}:
       IO.pure(E.Answer, answer(Suggest.report(path, want, [])))
     case Con{Goal.Goal{+hole, _expected, ctx, _place, _line}, _rest}:
       do IO<E.Answer>:
-        xs : List<&2, String> <- candidates("{==}" <> List.take(&2, String, locals(String.lines(ctx)), 12n), input, hole)
+        terms : List<&2, String> = "{==}" <> List.take(&2, String, locals(String.lines(ctx)), 12n)
+        xs : List<&2, String> <- candidates(~host, terms, input, hole)
         return answer(Suggest.report(path, hole, xs))
 
 def probe.more(
@@ -114,6 +117,7 @@ def goals(r: Bend.RunResult, source: String) -> List<&2, Goal.Goal>:
 
 # Bound the number of compiler processes for incomplete files.
 def probe(
+  ~host: Bend.Host,
   fuel: Nat,
   +path: String,
   +source: String,
@@ -125,8 +129,8 @@ def probe(
       IO.pure(List<&2, Goal.Goal>, [])
     case 1n+f:
       do IO<List<&2, Goal.Goal>>:
-        r : Bend.RunResult <- Overlay.run(path, source, docs)
-        probe.next(goals(r, source), source, want, s => probe(f, path, s, docs, want))
+        r : Bend.RunResult <- Overlay.run(~host, path, source, docs)
+        probe.next(goals(r, source), source, want, s => probe(~host, f, path, s, docs, want))
 
 # Emit all selected goals as one response.
 def report(path: String, +gs: List<&2, Goal.Goal>) -> E.Answer:
@@ -145,16 +149,17 @@ def explain(r: Bend.RunResult) -> E.Answer:
       answer(Explain.render(raw))
 
 # Render goals or check candidates against the original buffer.
-def render(name: String, input: Input, gs: List<&2, Goal.Goal>, hole: String) -> IO(E.Answer):
+def render(~host: Bend.Host, name: String, input: Input, gs: List<&2, Goal.Goal>, hole: String) -> IO(E.Answer):
   match name:
     case "goal":
       Input{path, _source, _docs} = input
       IO.pure(E.Answer, report(path, gs))
     case _suggest:
-      suggest(input, gs, hole)
+      suggest(~host, input, gs, hole)
 
 # Mask only for goal discovery. Verification always sees the unmasked input.
 def discover(
+  ~host: Bend.Host,
   +input: Input,
   name: String,
   +hole: String,
@@ -162,11 +167,11 @@ def discover(
 ) -> IO(E.Answer):
   Input{+path, +source, docs} = input
   do IO<E.Answer>:
-    gs : List<&2, Goal.Goal> <- probe.next(goals(r, source), source, hole, s => probe(31n, path, s, docs, hole))
-    render(name, input, gs, hole)
+    gs : List<&2, Goal.Goal> <- probe.next(goals(r, source), source, hole, s => probe(~host, 31n, path, s, docs, hole))
+    render(~host, name, input, gs, hole)
 
 # Checker failures use the same error envelope for all three commands.
-def dispatch.result(name: String, input: Input, hole: String, +r: Bend.RunResult) -> IO(E.Answer):
+def dispatch.result(~host: Bend.Host, name: String, input: Input, hole: String, +r: Bend.RunResult) -> IO(E.Answer):
   match name r:
     case "explain" result:
       IO.pure(E.Answer, explain(result))
@@ -175,14 +180,14 @@ def dispatch.result(name: String, input: Input, hole: String, +r: Bend.RunResult
     case _ Bend.RunResult{_ok, raw, 's'}:
       IO.pure(E.Answer, E.Answer{"Checker interrupted. " ++ raw, "null", False{}})
     case action result:
-      discover(input, action, hole, result)
+      discover(~host, input, action, hole, result)
 
 # Every proof action starts with the synchronized file.
-def dispatch(+input: Input, name: String, hole: String) -> IO(E.Answer):
+def dispatch(~host: Bend.Host, +input: Input, name: String, hole: String) -> IO(E.Answer):
   Input{path, source, docs} = input
   do IO<E.Answer>:
-    r : Bend.RunResult <- Overlay.run(path, source, docs)
-    dispatch.result(name, input, hole, r)
+    r : Bend.RunResult <- Overlay.run(~host, path, source, docs)
+    dispatch.result(~host, name, input, hole, r)
 
 # Accept either spelling of the selector.
 def bare(name: String) -> String:
@@ -192,26 +197,45 @@ def bare(name: String) -> String:
     case other:
       other
 
-def file.read(m: Maybe<&2, String>, name: String, path: String, hole: String, docs: List<&2, Docs.Doc>) -> IO(E.Answer):
+def file.read(
+  ~host: Bend.Host,
+  m: Maybe<&2, String>,
+  name: String,
+  path: String,
+  hole: String,
+  docs: List<&2, Docs.Doc>
+) -> IO(E.Answer):
   match m:
     case None{}:
       IO.pure(E.Answer, E.Answer{"Cannot read " ++ path, "null", False{}})
     case Some{text}:
-      dispatch(Input{path, text, docs}, name, bare(hole))
+      dispatch(~host, Input{path, text, docs}, name, bare(hole))
 
 # Resolve relative CLI paths before comparing with editor URIs.
-def file(name: String, path: String, hole: String, +docs: List<&2, Docs.Doc>) -> IO(E.Answer):
+def file(~host: Bend.Host, name: String, path: String, hole: String, +docs: List<&2, Docs.Doc>) -> IO(E.Answer):
   do IO<E.Answer>:
-    cwd : String <- Disk.cwd(Unit{})
+    cwd : String <- Bend.cwd(host)
     +p : String = Snapshot.absolute(cwd, path)
-    m : Maybe<&2, String> <- Overlay.read(docs, p)
-    file.read(m, name, p, hole, docs)
+    m : Maybe<&2, String> <- Overlay.read(~host, docs, p)
+    file.read(~host, m, name, p, hole, docs)
+
+# Search the synchronized texts of open documents, including new files.
+def sources(docs: List<&2, Docs.Doc>) -> List<&2, Index.Source>:
+  match docs:
+    case Nil{}:
+      []
+    case Con{Docs.Doc{uri, text, _errors, _marks}, rest}:
+      Index.Source{Proto.path(uri), text} <> sources(rest)
 
 # The LSP response body uses the CLI envelope.
-def editor(+name: String, path: String, hole: String, docs: List<&2, Docs.Doc>) -> IO(String):
-  do IO<String>:
-    a : E.Answer <- file(name, path, hole, docs)
-    return E.envelope(name, a)
+def editor(~host: Bend.Host, +name: String, path: String, arg: String, docs: List<&2, Docs.Doc>) -> IO(String):
+  match name:
+    case "find":
+      IO.pure(String, E.envelope("find", answer(Find.render(arg, Find.Loaded{sources(docs), []}))))
+    case +action:
+      do IO<String>:
+        a : E.Answer <- file(~host, action, path, arg, docs)
+        return E.envelope(action, a)
 
 def found.pair(pair: String & String, errors: List<&2, String>) -> E.Answer:
   (t, j) = pair
@@ -223,15 +247,19 @@ def found(query: String, +loaded: Find.Loaded) -> E.Answer:
   found.pair(Find.render(query, loaded), errors)
 
 # CLI arguments have already passed arity validation.
-def run(name: String, args: List<&2, String>) -> IO(E.Answer):
-  match name args:
-    case "find" Con{query, paths}:
+def run.args(~host: Bend.Host, args: List<&2, String>, name: String) -> IO(E.Answer):
+  match args name:
+    case Con{query, paths} "find":
       do IO<E.Answer>:
-        loaded : Find.Loaded <- Find.load(100000n, Find.default.paths(paths), Find.Loaded{[], []})
+        loaded : Find.Loaded <- Find.load(~host, 100000n, Find.default.paths(paths), Find.Loaded{[], []})
         return found(query, loaded)
-    case action Con{path, Con{hole, _rest}}:
-      file(action, path, hole, [])
-    case action Con{path, Nil{}}:
-      file(action, path, "", [])
-    case _ Nil{}:
+    case Con{path, Con{hole, _rest}} action:
+      file(~host, action, path, hole, [])
+    case Con{path, Nil{}} action:
+      file(~host, action, path, "", [])
+    case Nil{} _:
       IO.pure(E.Answer, E.Answer{"Missing argument", "null", False{}})
+
+# All hosts reject a missing operand before interpreting the command.
+def run(~host: Bend.Host, name: String, args: List<&2, String>) -> IO(E.Answer):
+  run.args(~host, args, name)

@@ -7,7 +7,7 @@ const path = require("path");
 const server = spawn(process.argv[2], ["lsp"],
   { stdio: ["pipe", "pipe", "inherit"] });
 let buf = Buffer.alloc(0);
-const waiting = [];
+const waiting = [], received = [];
 server.stdout.on("data", (chunk) => {
   buf = Buffer.concat([buf, chunk]);
   for (;;) {
@@ -17,16 +17,17 @@ server.stdout.on("data", (chunk) => {
     if (buf.length < head + 4 + len) return;
     const msg = JSON.parse(buf.subarray(head + 4, head + 4 + len).toString());
     buf = buf.subarray(head + 4 + len);
-    waiting.shift()(msg);
+    if (waiting.length) waiting.shift()(msg);
+    else received.push(msg);
   }
 });
 const send = (o) => {
   const body = Buffer.from(JSON.stringify(o));
   server.stdin.write(Buffer.concat([Buffer.from(`Content-Length: ${body.length}\r\n\r\n`), body]));
 };
-const recv = () => new Promise((ok) => waiting.push(ok));
+const recv = () => received.length ? Promise.resolve(received.shift()) : new Promise((ok) => waiting.push(ok));
 const fail = (why) => { console.error("FAIL: " + why); server.kill(); process.exit(1); };
-setTimeout(() => fail("timed out"), 20000);
+setTimeout(() => fail("timed out"), 60000);
 
 (async () => {
   const fixture = path.join(__dirname, "..", "fixtures", "mistyped.bend");
@@ -42,6 +43,54 @@ setTimeout(() => fail("timed out"), 20000);
     params: { textDocument: { uri }, position: { line: 3, character: 5 } } });
   const hover = (await recv()).result;
   if (!hover || !hover.contents.value.includes("def f(xx: U32) -> String:")) fail("hover: " + JSON.stringify(hover));
+  // Unsaved imports override disk, including edits that invalidate another
+  // open file. Check and clear both diagnostics without saving either file.
+  const fs = require("fs");
+  const original = fs.readFileSync(fixture, "utf8");
+  const sibling = path.join(path.dirname(fixture), "live.bend");
+  const live = require("url").pathToFileURL(sibling).href;
+  const change = (uri, text, version) => send({ jsonrpc: "2.0", method: "textDocument/didChange",
+    params: { textDocument: { uri, version }, contentChanges: [{ text }] } });
+  const published = async (target, error) => {
+    const { method, params } = await recv();
+    if (method !== "textDocument/publishDiagnostics" || params.uri !== target ||
+        params.diagnostics.some(d => d.source === "bend") !== error)
+      fail("unexpected diagnostics " + JSON.stringify(params).slice(0, 500));
+  };
+  const fixed = original.replace("-> String:", "-> U32:");
+  change(uri, fixed, 2);
+  await published(uri, false);
+  const uses = "import Base\nimport ./mistyped.bend as D\n\n# é€😀\ndef use() -> U32:\n  D.f(0)\n";
+  send({ jsonrpc: "2.0", method: "textDocument/didOpen",
+    params: { textDocument: { uri: live, version: 1, text: uses } } });
+  await published(live, false);
+  change(uri, original, 3);
+  await published(uri, true);
+  await published(live, true);
+  change(uri, fixed, 4);
+  await published(uri, false);
+  await published(live, false);
+  const proof = "import Base\n\n# é€😀\nlaw same:\n  for n: Nat\n  {n == n : Nat}\n\ndef same(n):\n  ?step\n";
+  const request = async action => {
+    send({ jsonrpc: "2.0", id: 8, method: "bolt/" + action, params: { textDocument: { uri: live }, query: "{x == x : Nat}" } });
+    const { result } = await recv();
+    if (!result?.ok || result.version !== 1 || result.command !== action) fail("bad " + action + " response");
+    return result.data;
+  };
+  change(live, proof, 2);
+  await published(live, true);
+  if ((await request("find")).matches[0]?.name !== "same") fail("unsaved search");
+  if ((await request("goal")).goals[0]?.name !== "step") fail("unsaved goal");
+  if (!(await request("explain")).raw.includes("?step")) fail("unsaved explanation");
+  if ((await request("suggest")).solutions[0] !== "{==}") fail("missing checked solution");
+  change(live, proof.replace("n == n", "n == 0n"), 3);
+  await published(live, true);
+  if ((await request("suggest")).solutions.length) fail("suggested a false proof");
+  for (const target of [live, uri]) {
+    send({ jsonrpc: "2.0", method: "textDocument/didClose", params: { textDocument: { uri: target } } });
+    await published(target, false);
+  }
+  if (fs.readFileSync(fixture, "utf8") !== original || fs.existsSync(sibling)) fail("changed editor files");
   // a document longer than one read (65536 bytes), with chars of two, three
   // and four bytes: the server must ask for the body in parts and never for
   // more than the message holds, or it waits for bytes that are not coming
