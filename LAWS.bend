@@ -229,3 +229,5 @@ import ./laws/LspProofActionsRequireId.bend as LspProofActionsRequireId
 import ./laws/IsolatedActions.bend as IsolatedActions
 import ./laws/ProofFollowupPreservesDiagnostics.bend as ProofFollowupPreservesDiagnostics
 import ./laws/SnapshotNormalizesPaths.bend as SnapshotNormalizesPaths
+import ./laws/CheckerBudgetBounds.bend as CheckerBudgetBounds
+import ./laws/ProveCommand.bend as ProveCommand

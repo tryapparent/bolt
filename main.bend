@@ -24,6 +24,8 @@ import ./src/stop.bend as Stop
 import ./src/agent/cli.bend as AgentCli
 import ./src/agent/run.bend as AgentRun
 import ./src/agent/actions.bend as Actions
+import ./src/prove/cli.bend as ProveCli
+import ./src/prove/run.bend as ProveRun
 
 # what a subcommand runs, over the files after it
 def dispatch(cmd: Args.Cmd, paths: List<&2, String>) -> IO(Unit):  # noqa: L001 IO driver
@@ -50,7 +52,7 @@ def general(av: List<&2, String>) -> IO(Unit):  # noqa: L001 IO driver
   match av:
     case Con{"help", Nil{}}:
       IO.print(Args.help_text([]) ++ "\nProof actions (add --json for structured output):\n" ++
-        "  find QUERY [PATH...]\n  explain FILE\n  goal FILE [HOLE]\n  suggest FILE [HOLE]")
+        "  prove [PATH...] [--jobs N]\n  find QUERY [PATH...]\n  explain FILE\n  goal FILE [HOLE]\n  suggest FILE [HOLE]")
     case other:
       perform(Args.out(Args.parse(other)))
 
@@ -62,7 +64,15 @@ def route(r: Maybe<&2, AgentCli.Request>, av: List<&2, String>) -> IO(Unit):  # 
     case None{}:
       general(Args.line(av))
 
+# Route prove and agent actions before the original, law-specified Shake parser.
+def route.prove(p: ProveCli.Parsed, +av: List<&2, String>) -> IO(Unit):
+  match p:
+    case ProveCli.NotProve{}:
+      route(AgentCli.recognize(av), av)
+    case other:
+      ProveRun.run(other)
+
 def main() -> IO(Unit):  # noqa: L001 IO entry point
   do IO<Unit>:
     +av : List<&2, String> <- Args.argv()
-    route(AgentCli.recognize(av), av)
+    route.prove(ProveCli.recognize(av), av)

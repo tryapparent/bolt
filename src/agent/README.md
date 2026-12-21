@@ -6,6 +6,7 @@ that need different compilers or library stores.
 
 | Command | Result |
 | --- | --- |
+| `bolt prove [PATH...] [--jobs N]` | Verify proofs in parallel with cgroup-aware memory sizing, `NODE_OPTIONS`/`BOLT_HEAP_MIB` propagation, and automatic OOM backoff. Walks `.` by default. |
 | `bolt find QUERY [PATH...]` | Laws matching a conclusion or quantified signature. Searches the current directory by default. |
 | `bolt explain FILE` | Focused type differences followed by the checker report. |
 | `bolt goal FILE [HOLE]` | Named holes, expected types, local context, definitions and lines. |
@@ -31,6 +32,7 @@ def same(n):
 ```
 
 ```sh
+bolt prove --json
 bolt find '{x == x : Nat}' identity.bend --json
 bolt goal identity.bend step
 bolt suggest identity.bend step --json
