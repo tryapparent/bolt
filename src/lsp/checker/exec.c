@@ -6,6 +6,7 @@
 // touch the server's own stdio, which is the protocol.
 #include <errno.h>
 #include <fcntl.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
@@ -16,14 +17,59 @@
 #include <stdint.h>
 #endif
 
+static int bolt_has_node_flag(const char* opts, const char* flag) {
+  if (opts == NULL) return 0;
+  size_t flen = strlen(flag);
+  const char* p = opts;
+  while ((p = strstr(p, flag)) != NULL) {
+    int left_ok = (p == opts || p[-1] == ' ' || p[-1] == '\t');
+    char after = p[flen];
+    int right_ok = (after == '\0' || after == '=' || after == ' ' || after == '\t');
+    if (left_ok && right_ok) return 1;
+    p += flen;
+  }
+  return 0;
+}
+
+static void bolt_apply_heap_env(const char* heap) {
+  if (heap == NULL || heap[0] == '\0' || strcmp(heap, "-") == 0 || strcmp(heap, "0") == 0) {
+    return;
+  }
+  setenv("BOLT_HEAP_MIB", heap, 1);
+  const char* prev = getenv("NODE_OPTIONS");
+  int need_heap = !bolt_has_node_flag(prev, "--max-old-space-size");
+  int need_stack = !bolt_has_node_flag(prev, "--stack-size");
+  if (!need_heap && !need_stack) return;
+  size_t plen = prev != NULL ? strlen(prev) : 0;
+  size_t cap = plen + strlen(heap) + 64;
+  char* next = malloc(cap);
+  if (next == NULL) return;
+  size_t pos = 0;
+  if (plen > 0) {
+    memcpy(next, prev, plen);
+    pos = plen;
+  }
+  if (need_heap) {
+    pos += (size_t)snprintf(next + pos, cap - pos, "%s--max-old-space-size=%s",
+                            pos > 0 ? " " : "", heap);
+  }
+  if (need_stack) {
+    pos += (size_t)snprintf(next + pos, cap - pos, "%s--stack-size=8192",
+                            pos > 0 ? " " : "");
+  }
+  setenv("NODE_OPTIONS", next, 1);
+  free(next);
+}
+
 Term bendcheck_exec_run(Env e, Term* f, IoWork* w) {
   uint64_t n = 0;
   char* path = io_cstr(e, f[0], &n);
   uint64_t fn = 0;
   char* flag = io_cstr(e, f[1], &fn);
-  uint64_t cn = 0, ln = 0;
+  uint64_t cn = 0, ln = 0, hn = 0;
   char* compiler = io_cstr(e, f[2], &cn);
   char* lib = io_cstr(e, f[3], &ln);
+  char* heap = io_cstr(e, f[4], &hn);
   // buf[0] is the tag: '0' success, 'r' nonzero exit, 's' killed by a
   // signal, 'x' could not be run (no pipe, no fork, or exit 127,
   // which the child exits with when exec fails)
@@ -42,6 +88,7 @@ Term bendcheck_exec_run(Env e, Term* f, IoWork* w) {
       close(fds[0]);
       close(fds[1]);
       if (strcmp(lib, "-") != 0 && setenv("BEND_LIB", lib, 1) != 0) _exit(127);
+      bolt_apply_heap_env(heap);
       const char* exe = strcmp(compiler, "-") == 0 ? "bend" : compiler;
       execlp(exe, exe, path, flag, (char*)NULL);
       _exit(127);
@@ -74,6 +121,7 @@ Term bendcheck_exec_run(Env e, Term* f, IoWork* w) {
   free(flag);
   free(compiler);
   free(lib);
+  free(heap);
   buf[0] = tag;
   Term s = io_str(e, buf, len);
   free(buf);
@@ -138,7 +186,7 @@ static int bolt_lsp_bare(int argc, char** argv) {
       cmd = a;
     }
   }
-  return cmd != NULL && strcmp(cmd, "lsp") == 0 && !gpu;
+  return cmd != NULL && (strcmp(cmd, "lsp") == 0 || strcmp(cmd, "prove") == 0) && !gpu;
 }
 
 static void bolt_exec_gpu_off(const char* exe, int argc, char** argv) {

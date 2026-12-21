@@ -14,54 +14,70 @@ import ./names.bend as Names
 import ../files/disk.bend as Disk
 import ../path.bend as Path
 import ./profile.bend as Profile
+import ./budget.bend as Budget
+import ./mem.bend as Mem
 
 # how `bend <path> <flag>` went, one tag char, then everything it printed.
 # The flag is argv.bend's, `--check-only`: it checks, and never runs main.
 # The tag is `0` on success, `r` on nonzero exit, `s` on signal, and
 # `x` when it could not be run: no pipe, no fork, or an exit with 127, the
 # code a failed exec exits with (as a shell does for a command it cannot
-# find)
-def bendcheck.exec(path: String, flag: String, compiler: String, lib: String) -> IO(String):
+# find). `heap` is the computed MiB cap ("-" inherits the process setting).
+def bendcheck.exec(path: String, flag: String, compiler: String, lib: String, heap: String) -> IO(String):
   import "./exec.c"
   import "./exec.js"
 
-# Execute the actual input with the profile selected for the original path.
-def run.profile(p: Profile.Profile, input: String) -> IO(Service.RunResult):
+# Execute the actual input with the profile selected for the original path
+# and the computed per-lane heap budget.
+def run.profile(p: Profile.Profile, input: String, heap_mib: U32) -> IO(Service.RunResult):
   Profile.Profile{_root, compiler, lib} = p
   do IO<Service.RunResult>:
-    raw : String <- bendcheck.exec(input, "--check-only", compiler, lib)
+    raw : String <- bendcheck.exec(input, "--check-only", compiler, lib, Budget.heap_arg(heap_mib))
     return Service.result(raw)
 
 # A missing explicitly configured profile file fails closed.
-def run.config(text: Maybe<&2, String>, original: String, input: String) -> IO(Service.RunResult):
+def run.config(
+  text: Maybe<&2, String>,
+  original: String,
+  input: String,
+  heap_mib: U32
+) -> IO(Service.RunResult):
   match text:
     case None{}:
       IO.pure(Service.RunResult, Service.RunResult{False{}, "Cannot read BOLT_PROFILES", 'x'})
     case Some{t}:
-      run.profile(Profile.choose(t, original), input)
+      run.profile(Profile.choose(t, original), input, heap_mib)
 
 # Select a trusted profile, or preserve process defaults if none was configured.
 def run.env(
   env: Result<&1, &1, U32 & String, String>,
   original: String,
-  input: String
+  input: String,
+  heap_mib: U32
 ) -> IO(Service.RunResult):
   match env:
     case Fail{_e}:
-      run.profile(Profile.default(), input)
+      run.profile(Profile.default(), input, heap_mib)
     case Done{file}:
       do IO<Service.RunResult>:
         text : Maybe<&2, String> <- Disk.read(file)
-        run.config(text, original, input)
+        run.config(text, original, input, heap_mib)
 
-# Run only the compiler's checker. Selection uses original, never input.
-def run(+original: String, input: String) -> IO(Service.RunResult):
+# Run the compiler's checker with an explicit MiB heap budget.
+def run_with(+original: String, input: String, heap_mib: U32) -> IO(Service.RunResult):  # noqa: L001 checker effect
   do IO<Service.RunResult>:
     cwd : String <- Disk.cwd(Unit{})
     env : Result<&1, &1, U32 & String, String> <- IO.get_env("BOLT_PROFILES")
     absolute : String = Bool.pick(String, String.starts_with(original, "/"),
       Path.join("/", original), Path.join(cwd, original))
-    run.env(env, absolute, input)
+    run.env(env, absolute, input, heap_mib)
+
+# Run only the compiler's checker, probing host memory for a safe heap cap.
+# Selection uses original, never input.
+def run(+original: String, input: String) -> IO(Service.RunResult):  # noqa: L001 checker effect
+  do IO<Service.RunResult>:
+    probe : Budget.Probe <- Mem.probe()
+    run_with(original, input, Budget.single_heap_mib(probe))
 
 # Keep the existing status-tagged API for the diagnostic parser.
 def launch(r: Argv.Run) -> IO(String):  # noqa: L001 checker effect

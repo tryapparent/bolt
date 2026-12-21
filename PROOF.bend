@@ -214,3 +214,5 @@ import ./proofs/LspProofActionsRequireId.bend as PLspProofActionsRequireId
 import ./proofs/IsolatedActions.bend as PIsolatedActions
 import ./proofs/ProofFollowupPreservesDiagnostics.bend as PProofFollowupPreservesDiagnostics
 import ./proofs/SnapshotNormalizesPaths.bend as PSnapshotNormalizesPaths
+import ./proofs/CheckerBudgetBounds.bend as PCheckerBudgetBounds
+import ./proofs/ProveCommand.bend as PProveCommand
